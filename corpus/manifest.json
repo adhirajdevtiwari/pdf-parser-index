@@ -1,0 +1,90 @@
+{
+  "corpus_version": 1,
+  "documents": [
+    {
+      "id": "2612.37322",
+      "title": "Recursive Label-Driven Retrieval for Multi-Hop Question Answering",
+      "category": "cs.CL",
+      "document_type": "prose-heavy NLP paper",
+      "licence": "arXiv nonexclusive-distrib 1.0",
+      "url_pdf": "https://arxiv.org/pdf/2612.37322v1",
+      "url_html": "https://arxiv.org/html/2612.37322v1",
+      "sha256": "5aa18ceea1163df3d5e5a0fff72c145e9be318d27abe410b6d92708ca02d96d6",
+      "pages": 7,
+      "gt_sha256": "c888c41cb3a27b82c8c01eaa38e654501cc7c6a06ab2a622101c3cc630b522f9",
+      "gt_chars": 35774,
+      "gt_blocks": 140
+    },
+    {
+      "id": "2612.37628",
+      "title": "MORSE: Moving-Object Segmentation and Metric Localization via Radar-Visual Bundle Adjustment",
+      "category": "cs.CV",
+      "document_type": "vision paper, figures and dense tables",
+      "licence": "CC BY-NC-SA 4.0",
+      "url_pdf": "https://arxiv.org/pdf/2612.37628v1",
+      "url_html": "https://arxiv.org/html/2612.37628v1",
+      "sha256": "e33c78c312af05b57767915320f1f0dc9c9be71342329327638e54a7d61da750",
+      "pages": 9,
+      "gt_sha256": "f510811db93e3e05b07443d939495dce282c6a6858c2369f0baccb9dace9c171",
+      "gt_chars": 43162,
+      "gt_blocks": 198
+    },
+    {
+      "id": "2612.37218",
+      "title": "Mutation Testing for Assessing RAG Pipeline Reliability: The System Prompt as the Primary Grounding Mechanism",
+      "category": "cs.SE",
+      "document_type": "software engineering paper, code and listings",
+      "licence": "CC BY 4.0",
+      "url_pdf": "https://arxiv.org/pdf/2612.37218v1",
+      "url_html": "https://arxiv.org/html/2612.37218v1",
+      "sha256": "476845147200808dfdfa60ab40841aacbf87c6077db894683f1ed6566ba97db2",
+      "pages": 8,
+      "gt_sha256": "0738372da5f4716c1392727f97812da16bb77750baf4b485ae91e31f5dc6f39b",
+      "gt_chars": 39242,
+      "gt_blocks": 145
+    },
+    {
+      "id": "2612.35025",
+      "title": "Asymmetric but Not Asymptotic Testability",
+      "category": "math.ST",
+      "document_type": "mathematics paper, dense math",
+      "licence": "arXiv nonexclusive-distrib 1.0",
+      "url_pdf": "https://arxiv.org/pdf/2612.35025v1",
+      "url_html": "https://arxiv.org/html/2612.35025v1",
+      "sha256": "ee3cf38ff993f727fe1087d287e415d66b529cb644ac6ad86e31f3e3b3eb7b74",
+      "pages": 5,
+      "gt_sha256": "d2a3b6df9fb70aa84536d594323e2cc03063d51fecab6b2cc7d6c060fb8c53f3",
+      "gt_chars": 15097,
+      "gt_blocks": 96
+    },
+    {
+      "id": "2612.36952",
+      "title": "How opponent selection shapes the skill-rating relationship of players in competitive games",
+      "category": "physics.soc-ph",
+      "document_type": "physics paper, single-column layout",
+      "licence": "CC BY 4.0",
+      "url_pdf": "https://arxiv.org/pdf/2612.36952v1",
+      "url_html": "https://arxiv.org/html/2612.36952v1",
+      "sha256": "8c384db5c7179035e0ddc28e474546e0b1f2e94166f8307d78f5a0de3666fa93",
+      "pages": 9,
+      "gt_sha256": "03e78aa4f890c7f72d20c39dd31eced3501cb2754b377014534f725e5ae3c0fe",
+      "gt_chars": 44427,
+      "gt_blocks": 130
+    },
+    {
+      "id": "2612.37282",
+      "title": "Inconsistent likelihood maximization by adaptive quadrature at vanishing curvature",
+      "category": "stat.ME",
+      "document_type": "statistics paper, formulas and numbered equations",
+      "licence": "arXiv nonexclusive-distrib 1.0",
+      "url_pdf": "https://arxiv.org/pdf/2612.37282v1",
+      "url_html": "https://arxiv.org/html/2612.37282v1",
+      "sha256": "055baf6c49fdb572288899efa39da33f148f96cb278e8a80d318a5685a4b0ebb",
+      "pages": 9,
+      "gt_sha256": "89afe43dab851e390c5417ed458c288001fd8e5d235298e1c70186eaa617a035",
+      "gt_chars": 26538,
+      "gt_blocks": 127
+    }
+  ],
+  "total_pages": 47
+}

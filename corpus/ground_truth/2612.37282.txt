@@ -1,0 +1,253 @@
+Inconsistent likelihood maximization by adaptive quadrature at vanishing curvature
+
+Abstract
+
+Adaptive Gaussian quadrature can be accurate near the true parameter yet give an inconsistent maximum likelihood estimator. Near a flat mode, rescaling can keep neighbouring nodes apart as the order increases. For even orders we prove that the limiting rule overestimates the integral at some spacings. In a finite response model with one such cell, the maximizer of the unnormalized approximate likelihood converges to the point of zero curvature whenever the true parameter is sufficiently close but distinct. In an example with six voters and true variance 0.05 , the estimate tends to 2 / 15 as the sample size and the even quadrature order grow. A curvature floor restores uniform accuracy. Normalization restores consistency under a conditional identifiability assumption.
+
+Keywords. Adaptive quadrature; Approximate likelihood; Gauss–Hermite rule; Mixed model; Numerical integration.
+
+1 A second peak in the likelihood
+
+Six voters choose between two objects. We know the split, say five votes to one, but do not know which object won. In the symmetric model of § 5 the split is sufficient for the preference variance. To find the probability of this split, we can integrate separately for each possible winner and add the results. We can also add the contributions first and integrate only once.
+
+With adaptive Gaussian quadrature the two calculations can disagree. Figure 1 shows what happens when we add first. The approximation is accurate near the true variance of 0.05 , yet the highest peak moves from 0.113 to 0.128 as the order increases from eight to thirty-two.
+
+Figure 1: Expected log likelihood per pair, centred at its exact value at the true variance and multiplied by 1000. Reference (solid), adaptive quadrature (dashed, maxima marked by triangles) and adaptive quadrature with a moving floor (dotted). The vertical line marks zero curvature. Lower tails are clipped.
+
+Alt text: The reference curve peaks at 0.05. The higher adaptive peak moves towards 2/15 as the order increases. In the enlarged panel the dotted curve follows the reference and has neither spurious peak.
+
+The problem arises when the integrand flattens at its mode. With a standard normal random effect and a log-concave conditional likelihood, the negative second derivative of the log integrand is at least one. Examples include logistic and Poisson random intercept models with canonical links. The bound can fail when the observations lose the sign of the effect (§ 6 ).
+
+Quadrature centred at a conditional mode is common in nonlinear mixed models ( Pinheiro and Bates, 1995 ) . Adaptation reduced bias in probit simulations with large clusters ( Rabe-Hesketh et al., 2005 ) , but estimates can be sensitive to order ( Lesaffre and Spiessens, 2001 ) . Liu and Pierce (1994, Example 2) report apparent convergence of likelihood curves up to order 20, an interpretation questioned by Stringer and Bilodeau (2022, p. 7) .
+
+Bianconcini (2014, Appendix B, R4) assumes uniform convergence in probability of the approximate log likelihood. At fixed order, Bilodeau et al. (2024) study Bayesian inference and Bilodeau et al. (2026) assume that, as groups grow, the approximate maximizer lies in a specified neighbourhood with probability tending to one.
+
+We fix group size and increase the order. Near a flat mode, the change of scale can offset the decrease in node spacing. The limiting spacing lets us compare the heights of the two peaks.
+
+2 A quadrature limit at vanishing curvature
+
+Let g θ ( z ) > 0 be jointly continuous for z ∈ ℝ and θ in a nondegenerate compact interval K . Suppose g θ ( z ) ≤ C exp ⁡ ( − c z 2 ) for some C , c > 0 and write I ⁡ ( θ ) = ∫ ℝ g θ ( z ) 𝑑 z . Choose a continuous global mode a θ , allowing ties. Assume H θ = − ( log ⁡ g θ ) ′′ ( a θ ) exists, is continuous and is positive except at one point θ c ∈ K , where it vanishes. We keep the latent coordinate fixed.
+
+For the r -point standard normal rule with nodes x j and weights w j , write
+
+Q r ( θ , B ) = ( 2 π B ) 1 / 2 ∑ j = 1 r w j exp ⁡ ( x j 2 / 2 ) g θ ( a θ + x j / B 1 / 2 ) , B > 0 . (1)
+
+The ordinary adaptive rule takes B = H θ . At r = 1 it gives Laplace’s approximation ( Liu and Pierce, 1994 ) . Jin and Andersson (2020, § 2) corrected the rate for concentrating integrals and discussed estimator error. Their expansion does not cover r → ∞ with H θ → 0 . Rules based on posterior moments ( Rabe-Hesketh et al., 2002 ) need not use H θ .
+
+The mode lies at a node for odd r and halfway between nodes for even r . Accordingly, set δ = 0 for odd r and δ = 1 / 2 for even r . For t > 0 define
+
+d t = π / t 1 / 2 , L δ ( t ) = d t ∑ j ∈ ℤ g θ c { a θ c + ( j + δ ) d t } . (2)
+
+Theorem 1 .
+
+Let r → ∞ through orders of one parity, θ r → θ c and B r → 0 with B r > 0 . If r B r → t with 0 < t < ∞ , then Q r ( θ r , B r ) → L δ ( t ) . For r B r → ∞ the limit is I ⁡ ( θ c ) . For r B r → 0 it is infinity for odd orders and zero for even orders.
+
+Proof.
+
+The spacing of the central Hermite nodes is of order r − 1 / 2 ( Kazashi et al., 2023 ) . For asymptotics see Gil et al. (2018) and for the effect of scaling on frequency resolution see Hu and Yu (2026) . Let h r be the probabilists’ Hermite polynomial divided by ( r ! ) 1 / 2 , y = e − x 2 / 4 h r and λ = r + 1 / 2 . Then y ′′ + ( λ − x 2 / 4 ) y = 0 . Writing y = A sin ⁡ α and y ′ = λ 1 / 2 A cos ⁡ α gives α ′ = λ 1 / 2 − x 2 sin 2 ⁡ α / ( 4 λ 1 / 2 ) . On [ − 1 , 1 ] consecutive zeros are π r − 1 / 2 { 1 + O ( r − 1 ) } apart. For even orders the nearest root is half this distance from zero.
+
+At a root x j , exactness for products of the first r orthonormal polynomials gives w j − 1 = ∑ i = 0 r − 1 h i ( x j ) 2 = h r ′ ( x j ) 2 . The last equality follows from the Christoffel–Darboux identity and h r ′ = r 1 / 2 h r − 1 . Put E = y ′ 2 + ( λ − x 2 / 4 ) y 2 . Since E ′ = − x y 2 / 2 , we have E ⁡ ( x ) / E ⁡ ( 0 ) = 1 + O ⁡ ( r − 1 ) uniformly on [ − 1 , 1 ] . Stirling’s formula and h 2 k ( 0 ) 2 = ( 2 k ) ! / { 4 k ( k ! ) 2 } give E ⁡ ( 0 ) ∼ ( 2 r / π ) 1 / 2 for both parities. Thus w j exp ⁡ ( x j 2 / 2 ) = 1 / E ⁡ ( x j ) ∼ { π / ( 2 r ) } 1 / 2 uniformly at these roots.
+
+Write B = B r . Since a θ is bounded, the Gaussian envelope bounds the contribution from | x j | > 1 by C 1 B − 1 / 2 exp ( − c 1 / B ) for small B , with C 1 , c 1 > 0 . For | x j | ≤ 1 , the rescaled spacing and the coefficient of g θ r are both asymptotic to d = π / ( r B ) 1 / 2 . For bounded d the envelope and the lower spacing bound give uniformly negligible tails in the rescaled coordinate. The sum therefore converges to the integral if d → 0 and to the lattice sum if d → d t . If d → ∞ , the noncentral terms contribute at most C 2 d ∑ k ≥ 1 exp ⁡ ( − c 2 k 2 d 2 ) . Only odd orders have a central term, asymptotic to d g θ c ( a θ c ) . ∎
+
+Fourier methods bound the trapezoidal rule error for functions analytic in a strip ( Trefethen and Weideman, 2014 , § 5) . Here a flat mode forces the error of the half-shifted rule to change sign.
+
+Lemma 1 .
+
+Neither lattice sum is constant on any interval ( T , ∞ ) . For even orders there is a strict overshoot, sup t > 0 L 1 / 2 ( t ) > I ⁡ ( θ c ) .
+
+Write G for the even part of g θ c ( a θ c + ⋅ ) , I = I ⁡ ( θ c ) and U ⁡ ( s ) = L δ ( π 2 s 2 ) , so the spacing is 1 / s . At the flat mode, G ⁡ ( x ) − G ⁡ ( 0 ) = o ⁡ ( x 2 ) . A Gaussian average of the summation formula gives
+
+∫ 0 ∞ s 2 e − s 2 / ( 2 R 2 ) { U ( s ) − I } d s = − 1 4 π 2 ∑ k ≥ 1 cos ⁡ ( 2 π k δ ) k 3 ( G ∗ φ 1 / ( 2 π k R ) ) ′′ ( 0 ) ,
+
+where φ b is the centred normal density with standard deviation b . The convolved derivatives tend uniformly in k to zero as R → ∞ . For even orders U ⁡ ( s ) → 0 as s ↓ 0 . Unless U > I somewhere, the contribution near zero keeps the integral bounded away from zero.
+
+If U is constant for s > S , it equals I there by Riemann summation. Test the summation formula at n s against a smooth function χ compactly supported in ( S , ∞ ) . Using the Fourier kernel e − i ξ x , set T ⁡ ( k ) = ∫ G ^ ( 2 π k s ) χ ( s ) 𝑑 s . Then ∑ k ≥ 1 cos ⁡ ( 2 π k δ ) T ( n k ) = 0 for every positive integer n . The expansion at zero gives T ⁡ ( k ) = O ⁡ ( k − 3 ) . Thus sup n n 3 | T ⁡ ( n ) | is bounded by itself times ∑ k ≥ 2 k − 3 < 1 , so T ⁡ ( 1 ) = 0 for all such tests. Since the Gaussian envelope makes G ^ entire, this contradicts G ^ ( 0 ) = I > 0 . The Supplementary Material justifies both summation steps under our continuity assumptions. ∎
+
+3 Uniform accuracy and the location of the maximum
+
+Theorem 2 .
+
+For b r > 0 tending to zero, put K r = { θ ∈ K : H θ ≥ b r } . Then
+
+sup θ ∈ K r | Q r ( θ , H θ ) − I ( θ ) | ⟶ 0 ⟺ r b r ⟶ ∞ . (3)
+
+For B in a compact subinterval of ( 0 , ∞ ) , convergence is uniform in ( θ , B ) . The quadrature measures converge weakly to the normal law by moment exactness and determinacy. The Gaussian envelope bounds the summand in ( 1 ) without w j by C 4 exp ⁡ ( α x j 2 ) for some 0 ≤ α < 1 / 2 . For α < β < 1 / 2 the quadrature expectation of exp ⁡ ( β x 2 ) is at most its normal expectation. To see this, expand in even powers and interpolate each monomial of degree at least 2 r at the nodes, matching values and slopes. The derivative of order 2 r is nonnegative, hence so is the remainder. This controls the tails uniformly. On bounded intervals use uniform continuity.
+
+If r b r → ∞ , take any convergent subsequence in K r . Either the limiting curvature is positive or Theorem 1 applies with r H θ → ∞ . Conversely, suppose r b r stays below T on a subsequence of fixed parity. For each t > T , continuity gives points with H θ = t / r for all large orders in the subsequence. They lie in K r and tend to θ c . Uniform convergence would give L δ ( t ) = I ⁡ ( θ c ) for all t > T , contradicting Lemma 1 . ∎
+
+Uniform approximation of likelihood contributions helps establish consistency ( Griebel et al., 2019 , Theorem 7) . Its failure alone does not imply inconsistency. Even if we differentiate the approximate log likelihood exactly ( Stringer, 2025 ) , the local score cannot exclude a higher peak elsewhere. We complement the uniform score bounds of Ogden (2017) by comparing peak heights.
+
+Let independent groups take values in a finite set 𝒮 with common probabilities p s ( θ ) = ∫ g θ , s ( z ) 𝑑 z > 0 . Assume identifiability and the continuity and envelope conditions of § 2 for each cell. Curvature vanishes only in cell s ∗ at θ c . Write a s 0 = p s ( θ 0 ) at the true parameter θ 0 ∈ K ∖ { θ c } . Let ℓ ⁡ ( θ ) = ∑ s a s 0 log ⁡ p s ( θ ) and form ℓ r by ordinary quadrature on each cell without normalization. Use H and ( 2 ) for s ∗ . The loss in expected log likelihood at θ c is D . The limiting net gain when r H θ → t ∈ ( 0 , ∞ ) is G δ ( t ) , where
+
+D = ∑ s a s 0 log ⁡ { a s 0 / p s ( θ c ) } , G δ ( t ) = a s ∗ 0 log ⁡ { L δ ( t ) / p s ∗ ( θ c ) } − D . (4)
+
+Theorem 3 .
+
+For even orders on K ∖ { θ c } ,
+
+lim r → ∞ { max θ ⁡ ℓ r ( θ ) − ℓ ⁡ ( θ 0 ) } = max ⁡ { 0 , sup t > 0 G 1 / 2 ( t ) } .
+
+If the supremum is positive, every global maximizer tends to θ c . If it is negative, every global maximizer tends to θ 0 . On K r defined by the exceptional cell with b r = τ / r and τ > 0 , the same conclusions hold along either parity with sup t ≥ τ G δ ( t ) . They hold almost surely for empirical averages, still centred at ℓ ⁡ ( θ 0 ) , as the number of groups and the order tend to infinity at any relative rate. Empirical maxima need only exist eventually.
+
+At fixed even order all nodes lie off centre. As θ → θ c , the estimated exceptional mass tends to zero and the log likelihood to minus infinity, so a maximum exists. On nonempty K r compactness suffices. Evaluating the centred criterion at θ 0 gives a limiting lower bound of zero. At H θ = t / r , Theorem 1 gives the other lower bound, G δ ( t ) .
+
+Consider a convergent subsequence of maximizers. Away from θ c uniform convergence gives a limit at most zero, with equality only at θ 0 . At θ c , pass to a further subsequence with r H θ converging in [ 0 , ∞ ] . A finite positive limit t gives G δ ( t ) , infinity gives − D < 0 and zero, possible only for even orders, gives minus infinity. This proves the upper bound and locates the maximizers. Along one infinite sequence of groups all cell proportions converge almost surely. The same comparisons hold on each such path since the exceptional frequency is eventually bounded away from zero. ∎
+
+For a positive supremum let A be the set of t attaining it. At any maximizer θ ^ r ,
+
+dist ⁡ { r H θ ^ r , A } ⟶ 0 .
+
+Indeed, G δ is continuous with limit − D at infinity, and G 1 / 2 tends to minus infinity at zero. Thus A is compact and the argument above excludes all limits outside A , including infinity.
+
+If the supremum is zero, the comparison is inconclusive. At fixed odd order the central node makes the unrestricted criterion unbounded above near θ c whenever the exceptional cell occurs.
+
+Corollary 1 .
+
+For θ 0 sufficiently close to θ c but distinct from it, all ordinary even-order maximizers on K ∖ { θ c } tend to θ c , both in the population and almost surely for empirical averages.
+
+Choose t with L 1 / 2 ( t ) > p s ∗ ( θ c ) by Lemma 1 . As θ 0 → θ c , the first term of G 1 / 2 ( t ) has a positive limit while D → 0 . ∎
+
+4 Two ways to restore consistency
+
+To keep the nodes from spreading too far apart, replace H θ throughout ( 1 ) by
+
+B r ( θ ) = max { H θ , r − 1 / 2 } . (5)
+
+Using this scale in both the Jacobian and the density ratio limits the stretch to r 1 / 4 and the central spacing to O ( r − 1 / 4 ) , leaving the integrand unchanged.
+
+Theorem 4 .
+
+If the floor in ( 5 ) is replaced by any ϵ r ↓ 0 with r ϵ r → ∞ , the resulting rule converges uniformly on K , including θ c . It eventually agrees with the ordinary rule on every compact subset avoiding θ c . Under the finite-cell assumptions of Theorem 3 , empirical maximizers are strongly consistent for any increasing order tending to infinity.
+
+As θ → θ c and r → ∞ , the new scale tends to zero and its product with r tends to infinity. Apply Theorem 1 there and the compactness argument of Theorem 2 elsewhere. The exact masses share a positive lower bound, so convergence is uniform on the log scale. The empirical frequencies converge almost surely and the expected log likelihood has a strict gap outside each neighbourhood of θ 0 . ∎
+
+A fixed positive floor, such as one on the standard normal scale, also works by compactness. Neither choice requires extra evaluations or guarantees finite-order accuracy. A moving floor can introduce a kink.
+
+Proposition 1 .
+
+Under the finite-cell assumptions, suppose the conditional distributions given s ≠ s ∗ differ at θ 0 and θ c . Divide each ordinary quadrature mass by the sum over cells. On K ∖ { θ c } the resulting population and empirical maximizers converge to θ 0 along either parity, almost surely in the empirical case.
+
+Let a be the true or empirical law and q the normalized approximation. We minimize the Kullback–Leibler divergence D ( a ∥ q ) , which tends to zero at θ 0 . As θ → θ c the chain rule gives the lower bound
+
+( 1 − a s ∗ ) D { a ( ⋅ ∣ s ≠ s ∗ ) ∥ q ( ⋅ ∣ s ≠ s ∗ ) } .
+
+Conditioning cancels the normalizing factor. The regular masses converge to their values at θ c , so the bound has a positive limit. It is therefore bounded away from zero on some punctured neighbourhood of θ c for all large orders and sample sizes. Otherwise a sequence approaching θ c would contradict this limit. Elsewhere use uniform convergence and identifiability. At fixed order the normalized exceptional probability tends to zero or one at θ c , so a maximum exists once both types occur. ∎
+
+5 Vote splits when the winner is unknown
+
+Joe (2008) studied asymptotic bias in Laplace estimates for discrete responses. Here the panel size determines whether the error persists as the order grows.
+
+A fresh panel of m ≥ 2 voters compares each independent pair of objects. Let u = v 1 / 2 Z be the preference for the first object, where v ≥ 0 and Z has standard normal density φ . Given u , the number K + favouring that object is binomial with parameters m and p ⁡ ( u ) = ( 1 + e − u ) − 1 . We observe only the margin S = | 2 K + − m | , a folded binomial count ( Porzio and Ragozini, 2009 ) . For each attainable s , put k s = ( m + s ) / 2 and c s = 1 + 𝟏 { s > 0 } . By symmetry p s ( v ) = c s Pr v ⁡ ( K + = k s ) , so S is sufficient for v . Squaring the sum of signed votes gives
+
+𝔼 v S 2 = m + m ⁡ ( m − 1 ) 𝔼 { tanh 2 ⁡ ( v 1 / 2 Z / 2 ) } ,
+
+which increases strictly with v and hence identifies it. The conditional probability of margin s and its integrand are
+
+f s ( u ) = p s ( 0 ) cosh ⁡ ( s u / 2 ) cosh m ⁡ ( u / 2 ) , g v , s ( z ) = φ ⁡ ( z ) f s ( v 1 / 2 z ) . (6)
+
+At zero the negative second derivative of log ⁡ g v , s is 1 − v ⁡ ( s 2 − m ) / 4 . For unanimity it vanishes at v c = 4 / { m ⁡ ( m − 1 ) } . Take m ∈ { 4 , 6 , 8 , 12 } and K = [ 0 , 5 v c / 4 ] .
+
+For s < m the mode stays at zero. Indeed, 2 ( log ⁡ f s ) ′ ( u ) ≤ ( s 2 − m ) tanh ⁡ ( u / 2 ) for u > 0 since tanh ⁡ ( s u / 2 ) ≤ s tanh ⁡ ( u / 2 ) for integers s ≥ 1 . The derivative bound is exact for s = 0 . For these panel sizes v ⁡ ( s 2 − m ) < 4 whenever s < m . For unanimity,
+
+( log ⁡ f m ) ′ ( u ) u = m 4 ∫ 1 m 1 cosh 2 ⁡ ( t u / 2 ) 𝑑 t .
+
+This ratio decreases strictly from 1 / v c to zero. For v ≤ v c the unique mode is zero, flat only at v c . For v > v c the positive modal effect solves ( log ⁡ f m ) ′ ( u ) / u = 1 / v and tends to zero as v ↓ v c . The derivative of the ratio is negative, so the curvature is positive. By symmetry either mode gives the same result when we integrate over the whole line.
+
+Corollary 2 .
+
+Let v 0 = 3 v c / 8 . On K ∖ { v c } the ordinary even-order maximizers tend to v c for four and six voters and to v 0 for eight and twelve. With six voters, restricting the search to H ≥ 1 / ( 2 r ) gives the same incorrect limit for both parities. Both corrections are consistent for all four panel sizes. These limits hold in the population and almost surely for empirical averages.
+
+For six voters, v c = 2 / 15 and v 0 = 1 / 20 . Write g = g v c , 6 . The nearest two terms give L 1 / 2 ( 1 ) ≥ 2 π g ( π / 2 ) > 0.0515 , and the central term gives L 0 ( 1 / 2 ) ≥ π 1 / 2 / 32 > 0.0553 . In order of increasing s , the probabilities at v 0 and v c , expressed in millionths, are within four units of
+
+( 301462 , 462841 , 198526 , 37171 ) , ( 285593 , 452976 , 214224 , 47208 ) .
+
+Thus D < 0.00234 and both gains exceed 0.00089 . For four voters the nearest pair at t = 1 gives G 1 / 2 ( 1 ) > 0.005 . For eight and twelve voters the unanimous integrand decreases on the positive half-line. The lattice sum at any spacing in [ a , b ] is therefore at most b / a times its value at a . Covering all spacings gives sup G 1 / 2 < − 0.0001 in each case. The Supplementary Material gives rational bounds.
+
+For normalization, p 2 ( v ) / p 0 ( v ) increases strictly with v . It is proportional to the mean of cosh ⁡ u under the normal law tilted by cosh − m ⁡ ( u / 2 ) . The likelihood ratio increases in | u | as v increases. The mean also exceeds its value at zero variance. ∎
+
+For six voters our numerical search gave t = 1.23527 for the maximum of L 1 / 2 . This predicts a peak at v c ( 1 − 1.23527 / r ) , giving 0.12819 at order 32 and 0.13269 at order 256.
+
+Table 1: Maximizers of the expected log likelihood for six voters and true variance 0.05. The normal rule has fixed centre zero and unit scale.
+
+Order Ordinary Normalized Floor r − 1 / 2 Floor 1 Normal rule
+
+2 0.16044 0.04530 0.13333 0.09173 0.04914
+
+4 0.14991 0.04914 0.08549 0.05005 0.05000
+
+8 0.11278 0.04999 0.05033 0.05000 0.05000
+
+16 0.12304 0.05000 0.05000 0.05000 0.05000
+
+32 0.12819 0.05000 0.05000 0.05000 0.05000
+
+256 0.13269 0.05000 0.05000 0.05000 0.05000
+
+At order 32 the ordinary masses sum to 1.00485 at the maximum. In 4000 samples of 1000 pairs, mean absolute differences from the 96-point normal estimate on the same grid were 0.04403 for ordinary quadrature, 0.01372 after normalization, 0.000017 with the moving floor and zero with the unit floor. At 100 pairs normalization increased the difference (Supplementary Table S3).
+
+6 A binary chain observed at alternate times
+
+Each subject follows a symmetric two-state Markov chain with uniform initial distribution. Given u as in § 5, the probability of staying in the same state is p ⁡ ( u ) . Observations at times 0 , 2 , … , 2 J give conditionally independent return indicators with probability
+
+q ⁡ ( u ) = p ( u ) 2 + { 1 − p ⁡ ( u ) } 2 = { 1 + tanh 2 ⁡ ( u / 2 ) } / 2 .
+
+Since q ⁡ ( u ) = q ⁡ ( − u ) , even the full observed sequence loses the sign of u . The expected return count still identifies v . For k returns the derivative in u of the conditional log mass is x ⁡ { 2 k / ( 1 + x 2 ) − J } , where x = tanh ⁡ ( u / 2 ) . For k = J its ratio to u > 0 decreases strictly from J / 2 to zero. Thus v c = 2 / J and the mode behaves as in § 5.
+
+Take J = 2 and K = [ 0 , 5 / 4 ] . The other cells have curvature at least one. At v 0 = 3 / 8 a rational bound gives G 1 / 2 ( 1 ) > 0.007 , so even-order maximizers tend to one. Both corrections apply. The probability ratio of one return to no returns increases strictly with v by the same tilt argument, now with q / ( 1 − q ) and weight ( 1 − q ) 2 .
+
+7 Checking a fitted likelihood
+
+A positive factor independent of the effect and parameter preserves the mode and curvature. For votes, p s ( v ) = c s Pr v ⁡ ( K + = k s ) holds after integration. As a check, integrate one signed count and multiply by c s . The curvature is then at least one.
+
+Plot the minimum curvature across cells against the parameter. Compare the full log likelihood curves with and without a unit floor on the standard normal scale. If the maxima differ, check both peaks by direct integration.
+
+At order 32 ordinary quadrature puts the expected log likelihood per pair 0.001653 higher at 0.12819 than at 0.05 (Table 1 ). Normalization subtracts the log total mass at each variance, changing the difference to 0.001653 − 0.004837 = − 0.003184 . Direct integration and the unit floor both give − 0.002028 .
+
+Statement on AI use
+
+The author used ChatGPT to help draft and revise the manuscript in English, with particular attention to grammar, word choice, sentence structure and clarity of expression. The author takes full responsibility for the content of the publication.
+
+Supplementary material
+
+The supplement contains further proofs, numerical bounds, a hidden Markov example and code for all calculations and simulations. The examples use no empirical data.
+
+References
+
+Bianconcini (2014) Silvia Bianconcini. Asymptotic properties of adaptive maximum likelihood estimators in latent variable models. Bernoulli , 20:1507–1531, 2014. doi: 10.3150/13-BEJ531 .
+
+Bilodeau et al. (2024) Blair Bilodeau, Alex Stringer, and Yanbo Tang. Stochastic convergence rates and applications of adaptive quadrature in Bayesian inference. J. Am. Statist. Assoc. , 119:690–700, 2024. doi: 10.1080/01621459.2022.2141635 .
+
+Bilodeau et al. (2026) Blair Bilodeau, Alex Stringer, and Yanbo Tang. Asymptotics of numerical integration for two-level mixed models. Bernoulli , 32:2594–2618, 2026. doi: 10.3150/25-BEJ1884 .
+
+Gil et al. (2018) Amparo Gil, Javier Segura, and Nico M. Temme. Asymptotic approximations to the nodes and weights of Gauss–Hermite and Gauss–Laguerre quadratures. Stud. Appl. Math. , 140:298–332, 2018. doi: 10.1111/sapm.12201 .
+
+Griebel et al. (2019) Michael Griebel, Florian Heiss, Jens Oettershagen, and Constantin Weiser. Maximum approximated likelihood estimation. arXiv:1908.04110, 2019.
+
+Hu and Yu (2026) Hao Hu and Haijun Yu. Scaling optimized Hermite approximation methods. SIAM J. Numer. Anal. , 64:125–147, 2026. doi: 10.1137/25M1737146 .
+
+Jin and Andersson (2020) Shaobo Jin and Björn Andersson. A note on the accuracy of adaptive Gauss–Hermite quadrature. Biometrika , 107:737–744, 2020. doi: 10.1093/biomet/asz080 .
+
+Joe (2008) Harry Joe. Accuracy of Laplace approximation for discrete response mixed models. Comput. Statist. Data Anal. , 52:5066–5074, 2008. doi: 10.1016/j.csda.2008.05.002 .
+
+Kazashi et al. (2023) Yoshihito Kazashi, Yuya Suzuki, and Takashi Goda. Suboptimality of Gauss–Hermite quadrature and optimality of the trapezoidal rule for functions with finite smoothness. SIAM J. Numer. Anal. , 61:1426–1448, 2023. doi: 10.1137/22M1480276 .
+
+Lesaffre and Spiessens (2001) Emmanuel Lesaffre and Bart Spiessens. On the effect of the number of quadrature points in a logistic random effects model: an example. J. R. Statist. Soc. C , 50:325–335, 2001. doi: 10.1111/1467-9876.00237 .
+
+Liu and Pierce (1994) Qing Liu and Donald A. Pierce. A note on Gauss–Hermite quadrature. Biometrika , 81:624–629, 1994. doi: 10.1093/biomet/81.3.624 .
+
+Ogden (2017) Helen E. Ogden. On asymptotic validity of naive inference with an approximate likelihood. Biometrika , 104:153–164, 2017. doi: 10.1093/biomet/asx002 .
+
+Pinheiro and Bates (1995) José C. Pinheiro and Douglas M. Bates. Approximations to the log-likelihood function in the nonlinear mixed-effects model. J. Comput. Graph. Statist. , 4:12–35, 1995. doi: 10.1080/10618600.1995.10474663 .
+
+Porzio and Ragozini (2009) G. C. Porzio and G. Ragozini. On the stochastic ordering of folded binomials. Statist. Prob. Lett. , 79:1299–1304, 2009. doi: 10.1016/j.spl.2009.01.021 .
+
+Rabe-Hesketh et al. (2002) Sophia Rabe-Hesketh, Anders Skrondal, and Andrew Pickles. Reliable estimation of generalized linear mixed models using adaptive quadrature. Stata J. , 2:1–21, 2002. doi: 10.1177/1536867X0200200101 .
+
+Rabe-Hesketh et al. (2005) Sophia Rabe-Hesketh, Anders Skrondal, and Andrew Pickles. Maximum likelihood estimation of limited and discrete dependent variable models with nested random effects. J. Econometrics , 128:301–323, 2005. doi: 10.1016/j.jeconom.2004.08.017 .
+
+Stringer (2025) Alex Stringer. Exact gradient evaluation for adaptive quadrature approximate marginal likelihood in mixed models for grouped data. Statist. Comput. , 35:4, 2025. doi: 10.1007/s11222-024-10536-z .
+
+Stringer and Bilodeau (2022) Alex Stringer and Blair Bilodeau. Fitting generalized linear mixed models using adaptive quadrature. arXiv:2202.07864v1, 2022.
+
+Trefethen and Weideman (2014) Lloyd N. Trefethen and J. A. C. Weideman. The exponentially convergent trapezoidal rule. SIAM Rev. , 56:385–458, 2014. doi: 10.1137/130932132 .

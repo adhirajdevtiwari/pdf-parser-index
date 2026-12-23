@@ -1,0 +1,11 @@
+# The scheduled run installs the latest version of each of these on purpose:
+# catching parser drift as versions move is the point of the index, so nothing
+# here is pinned. Only the corpus is pinned (corpus/manifest.json).
+pymupdf
+pypdf
+pdfplumber
+docling
+matplotlib
+rapidfuzz
+beautifulsoup4
+lxml

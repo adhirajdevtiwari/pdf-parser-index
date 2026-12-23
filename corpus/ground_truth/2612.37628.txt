@@ -1,0 +1,395 @@
+MORSE: Moving-Object Segmentation and Metric Localization via Radar-Visual Bundle Adjustment
+
+Abstract
+
+In this work we propose MORSE, a real-time pipeline for simultaneous moving object segmentation (MOS), ego motion estimation and mapping that utilizes radar, stereo images and an optional IMU. Radar Doppler measures metric ego velocity independently of vision, so ego motion and object velocities can be estimated in sequence. Doppler also makes the stereo scale observable, so a stereo calibration error is corrected online. This also enables robust localization in visually degenerate environments such as adverse weather conditions, low light situations or conditions with glare. On four datasets covering highway, urban and mountain driving by day, by night and in rain, MORSE reduces the localization error 3.7 × relative to stereo ORB-SLAM3 on the highway and 17 × relative to stereo-inertial ORB-SLAM3 at night, and on the highway estimates a correct velocity for 84% of moving objects at 120–200 m, where vision-based baselines estimate none beyond 60 m.
+
+Index Terms:
+
+Fig. 1: MORSE: Simultaneous Localization and Moving Object Segmentation in lowlight, rain and twilight driving conditions
+
+I Introduction
+
+A vehicle estimates the motion of other traffic relative to its own; an error in its ego motion therefore becomes an error in every object velocity. The two problems are circular: an object’s velocity can only be measured relative to an ego-motion estimate, and the ego-motion estimate is corrupted by the moving objects it does not know about. This becomes even more challenging in adverse weather and under degraded perception. Localizing the vehicle and tracking the moving and static obstacles around it are both safety-critical, and relying on a single sensing modality for either risks failure.
+
+Multiple strategies exist to enable vehicles to simultaneously localize themselves and map the environment (SLAM) and to detect and track obstacles for motion planning. Vision based algorithms like [ 1 ] , [ 2 ] enable metric localization through the use of stereo/RGBD images, or through incorporating inertial measurements along with visual information. However, these methods suffer in dynamic environments and low light environments. Algorithms like [ 3 ] try to fix this by masking out dynamic obstacles, whereas algorithms like [ 4 ] try to simultaneously estimate ego motion along with tracking dynamic obstacles. Algorithms like [ 5 ] handle visual degeneracy by adding radar to filter-based localization, but do not estimate the state of dynamic obstacles. Similarly, [ 6 ] uses radar to filter out dynamic objects while localizing, but does not report their state. Decoupled methods like [ 7 ] and [ 8 ] perform dynamic object segmentation using RGB-D and Lidar data respectively, but rely on ego motion information from an external source. Radar can break the circular dependence between ego motion estimation and dynamic object state estimation. Its static returns give a metric ego velocity independent of the visual estimate, while each return on an object directly measures its relative radial velocity. Stereo images provide the scene geometry and the semantics of the objects, and an IMU, when available, provides motion information through visually degenerate stretches.
+
+Building on this, we present MORSE, a real-time system that estimates metric ego-motion and the velocities of moving objects in a two-stage radar-visual bundle adjustment, with stereo and radar and an optional IMU. Our contributions are:
+
+A two-stage radar-visual local bundle adjustment. The first stage estimates the ego state from visual features, static radar returns and IMU (optionally). The second stage estimates each moving object’s velocity from its stereo points and radar returns, which keeps it observable at long ranges.
+
+A stereo-scale state that uses the metric radar ego velocity to correct the stereo baseline online.
+
+A stereo-IMU-radar mode that continues on IMU and radar when vision fails, ensuring localization in visually degenerate conditions.
+
+We evaluate MORSE on four datasets (highway, urban and mountain; day, night and rain as shown in Fig 1 ) against eleven baselines, with ablations on each component.
+
+II Related Works
+
+II-A SLAM in Dynamic Environments
+
+Early works on localization in dynamic environments focused on removing the influence of dynamic objects. Approaches like DynaSLAM [ 3 ] achieved this by removing keypoints belonging to dynamic objects from the tracking and mapping process. DynaVINS [ 9 ] also discards dynamic keypoints and performs ego localization using visual and inertial data. OVD-SLAM [ 10 ] tries to solve the problem by separating keypoints into background and foreground points, and assigns weights to keypoints to reduce the influence of dynamic keypoints on the BA. DynaSLAM II [ 4 ] instead proposes a bundle adjustment formulation to track the bounding boxes of dynamic objects instead of simply discarding them. VDO-SLAM [ 11 ] utilizes semantic information and per-pixel depth along with optical flow information to jointly localize ego and track dynamic objects. DynOSAM [ 12 ] extends this with a GTSAM-based joint optimization pipeline that estimates ego motion and full SE(3) pose of dynamic objects.
+
+II-B Radar based localization
+
+Radar is increasingly used for ego state estimation alongside vision and lidar. RadVIO [ 5 ] tightly couples radar Doppler measurements with visual-inertial odometry. Methods like EKF-RIO( [ 13 ] - [ 14 ] ) perform radar-inertial odometry estimation while calibrating the setup online through measurements. [ 15 ] couples lidar point-to-plane correspondences with radar Doppler velocity estimates and IMU measurements for odometry estimation. GeoRIO [ 16 ] presents odometry estimation and mapping through radar and IMU data, whereas 3DRO [ 17 ] presents odometry estimation from a spinning radar and 3D gyroscope measurements. These methods are robust to visual degeneracy, but have no drift correction such as loop closure. RDynaSLAM [ 6 ] incorporates radar data to mask out dynamic objects, but it does not report their state, instead discarding information about them.
+
+II-C Dynamic Object Segmentation and Tracking
+
+Stand-alone moving-object segmentation methods use cameras, lidars and radars to segment and track dynamic objects. Methods like [ 7 ] use an ensemble learning mechanism with Yolo based frontend detector, and a U-Depth+DBSCAN based segmentation on an RGB-D image. LV-DOT [ 8 ] extends this idea with lidar point clouds. Kellner et al. [ 18 ] and Gosala and Meng [ 19 ] estimate an extended object’s velocity directly from the Doppler of its radar returns. These methods do not estimate ego motion and rely on an external source for it.
+
+III Preliminaries
+
+III-A Notation and Frames
+
+We use the world frame W , the rectified left camera C , the radar frame R (multiple radars are expressed in one joint frame), and, when available, the IMU body frame B . The pose 𝐓 C W = ( 𝐑 C W , 𝐭 C W ) ∈ S E ( 3 ) maps world points into the camera, with camera centre 𝐜 = − 𝐑 C W ⊤ 𝐭 C W . The extrinsic 𝐓 C R = ( 𝐑 C R , 𝐭 C R ) is known from calibration, and 𝐑 R C = 𝐑 C R ⊤ . Keyframe i at time t i carries its pose, the world velocity 𝐯 i of its camera centre, and the angular rate 𝝎 i in C . Rotations are perturbed on the left, 𝐑 ← Exp ⁡ ( ϕ ) 𝐑 , and [ ⋅ ] × is the skew-symmetric matrix. A tracked object o has world velocity 𝐯 o .
+
+III-B Radar Doppler Model
+
+A 4D radar return k has a range, azimuth, elevation and Doppler velocity d k , the line-of-sight velocity of the target relative to the sensor, along the unit bearing 𝐮 k given by azimuth and elevation. For a reflector with velocity 𝐰 k , observed by a radar moving with 𝐯 R (both expressed in R ),
+
+d k = 𝐮 k ⊤ ( 𝐰 k − 𝐯 R ) + n k , n k ∼ 𝒩 ⁡ ( 0 , σ d 2 ) . (1)
+
+The radar velocity follows from the camera state through the lever arm:
+
+𝐯 R = 𝐑 R C ( 𝐑 C W 𝐯 i + 𝝎 i × 𝐭 C R ) . (2)
+
+For static reflectors ( 𝐰 k = 𝟎 ), three or more returns with non-coplanar bearings make 𝐯 R observable from a single scan, which is metric and independent of the visual scale. For a moving object, 𝐰 k = 𝐑 R C 𝐑 C W 𝐯 o , so Doppler observes only the radial component of 𝐯 o .
+
+III-C Stereo Projection with Scale
+
+A point 𝐗 in W maps to 𝐗 c = [ x , y , z ] ⊤ = 𝐑 C W 𝐗 + 𝐭 C W and is observed as
+
+π s ( 𝐗 c , s ) = [ f x x z + c x , f y y z + c y , f x x z + c x − s b f 0 z ] ⊤ , (3)
+
+where b f 0 is the calibrated baseline-focal product and s is a stereo-scale factor ( s = 1 recovers the standard model). An error in b f scales every depth uniformly. It produces metric scale drift that vision alone cannot detect, but radar velocity can.
+
+IV Methodology
+
+Fig. 2: MORSE overview: the threads with their inputs and outputs, per-frame tracking, and the two-stage local BA.
+
+MORSE follows a multi-threaded architecture with per frame tracking, local bundle adjustment and loop closure+global bundle adjustment running in parallel, similar to ORB-SLAM3 [ 1 ] . Our primary novelty lies in introducing radar data in the tracking and local bundle adjustment to simultaneously estimate the state of dynamic objects w.r.t world frame and also to accurately estimate the ego state. Loop closing and map merging are unchanged. Fig. 2 shows the threads; Sec. IV-A – IV-C run per frame (Algorithm 1 ), and Sec. IV-D – IV-E run per keyframe in local mapping.
+
+IV-A Radar Ego Velocity and Return Labelling
+
+By ( 1 ), a static return ( 𝐰 k = 𝟎 ) measures the radar’s own velocity along its bearing, so the radar velocity follows from a scan’s static returns by least squares,
+
+𝐯 ^ R = arg ⁡ min ⁡ ∑ k ∈ 𝒮 𝐯 ⁡ ( 𝐮 k ⊤ 𝐯 − b k ) 2 , (4)
+
+where b k = − d k − 𝐮 k ⊤ ( 𝝎 R × 𝐭 s ⁡ ( k ) ) follows from ( 1 ) with 𝐰 k = 𝟎 , 𝝎 R = 𝐑 R C 𝝎 i , and 𝐭 s ⁡ ( k ) the position of the return’s sensor in R . Since a scan also contains returns from moving objects, ( 4 ) is solved inside a RANSAC loop [ 20 ] and refit on all returns whose residual d ~ k = 𝐮 k ⊤ 𝐯 ^ R − b k satisfies | d ~ k | < τ ( τ = 0.5 m/s). These form the static set 𝒮 ; the remaining returns are labelled dynamic. Returns with an implausibly large residual after RANSAC (above 40 m/s, e.g. from multipath) are discarded.
+
+Doppler noise: The Doppler noise of scan i is σ i = 1.4826 ⋅ MAD of its static residuals. The returns on objects (Sec. IV-B , IV-D2 ) use the floored value σ D = max ⁡ ( σ min , σ i ) . The floor σ min compensates for the truncation of the static set at τ and for the larger noise of returns on extended objects.
+
+Information Matrix: Under the assumption that each return’s noise is Gaussian and independent, the information matrix of radar velocity estimation is given by ( 5 ).
+
+𝚲 R , i = σ i − 2 ∑ k ∈ 𝒮 i 𝐮 k 𝐮 k ⊤ (5)
+
+IV-B Per Frame Moving Object Segmentation and Tracking
+
+In this section we explain the instance segmentation, radar clustering, track-keypoint and track-cluster association and seed estimation boxes of Fig. 2 (Algorithm 1 ). We use Yolo11-seg [ 21 ] to segment objects of classes that might be dynamic (vehicles, pedestrians, animals) in every frame, and only the keypoints on these masks are treated as potentially dynamic. We assume rigid objects, so the state of an object is the position of its points 𝐗 j and one velocity 𝐯 o .
+
+Algorithm 1 Per-frame moving object segmentation and tracking
+
+Radar clustering: Each scan is clustered by single linkage on the camera-frame depth z , the lateral offset x and the ego-compensated Doppler residual d ~ k (Sec. IV-A ); the lateral gate grows as r tan 1 ∘ with range r , following the radar’s angular resolution. A cluster with at least two returns and median | d ~ k | ≥ 2 m / s is moving .
+
+Instance segmentation: Far-away objects are often too small to be detected at native resolution. Each moving cluster that does not fall on a track therefore gets an image window around it, which is segmented in addition to the full image, and duplicate instances are removed.
+
+Track-keypoint association: Detections are linked across frames by a ByteTrack-style tracker [ 22 ] with a constant-velocity Kalman filter on each box [ 23 ] , Each track carries up to 30 flow points, followed across frames with pyramidal Lucas–Kanade flow. The kalman prediction is corrected by the median shift and scale of the track’s optical-flow points. A detection and a track are scored by their box IoU, plus the fraction of the detection’s keypoints that match the track’s points by descriptor, along with the fraction of the track’s flow points inside the detection’s mask. The detections and tracks are then paired via Hungarian algorithm. The keypoints in a track’s mask are assigned to it. Keypoints outside the object’s dominant depth cluster, its depth interval [ z 0 , z 1 ] , are usually background seen through the mask edges; they stay on the track but lose their stereo depth ( depth hygiene ). The remaining keypoints, including those of tracks marked STATIC, are used for ego pose estimation (Sec. IV-C ).
+
+Track-cluster association: The radar returns are projected into an image of track ids. A cluster is assigned to a track if more than half of its returns fall inside the track’s mask and its median depth lies in [ z 0 , z 1 ] , widened by max ⁡ ( 2 m , 3 z 2 / ( s b f 0 ) ) , three times the stereo depth uncertainty. This rejects returns from guardrails or vehicles in front of the object. Returns whose range rate disagrees with the change of the track’s range across frames are aliased and are discarded.
+
+Moving object seed state estimation: The BA runs only on keyframes, so a fast object detected between keyframes could be missed. Each track therefore gets a velocity seed from its last 0.5 s. A point p o b s is tracked on the object (initially the box centre, then moved with the median flow), and its position 𝐩 and velocity 𝐯 are solved by weighted least squares optimization as shown below:
+
+𝐄 k ⊤ ( 𝐩 + 𝐯 Δ t k − 𝐜 k ) = 𝟎 , σ = r k σ θ , (6)
+
+𝐚 k ⊤ ( 𝐩 + 𝐯 Δ t k − 𝐜 k ) = z k , σ = σ z , k , (7)
+
+𝐮 i ⊤ 𝐯 = d ~ i , σ = σ D , (8)
+
+𝐝 N ⊤ 𝐯 = 0 , σ = 0.5 m / s , (9)
+
+Here, the bearing of p o b s is represented by 𝐄 k : two unit vectors orthogonal to its ray from the camera centre 𝐜 k . Its depth along the camera axis 𝐚 k is represented as z k , coming either from stereo or radar, whichever is more certain. The Doppler measurements d ~ i of its returns along their world bearings 𝐮 i , and a planar-motion prior on the velocity along the down direction 𝐝 N are used to constrain pose and velocity. A track whose seed passes the MOVING test ( 21 ) is reported MOVING until the BA decides its state, and the seed initializes 𝐯 o in Stage 2.
+
+IV-C Ego pose tracking with a Radar Motion Prior
+
+MORSE’s per frame pose estimation can be divided into two modes, stereo-radar and stereo-IMU-radar. For rotation, either the last frame-to-frame rotation is repeated (if no IMU is present), or gyroscope measurements are used. For translation, we use the ego velocity estimated via radar (Sec. IV-A ) to estimate the translation change between frames. The ego velocity estimated is in the radar frame, so it is transferred to camera through the lever arm ( 2 ). In the absence of an IMU, these radar estimated velocities are integrated over frame interval along with the rotation estimate to find a candidate ego pose for the frame, which is then passed to vision based optimization for per-frame pose estimation, similar to ORB-SLAM3.
+
+However, if an IMU is present, we use a Kalman filter to combine the IMU and radar readings for accurate pose estimation.
+
+IV-C 1 Stereo-IMU-Radar Mode
+
+In visually degenerate conditions (low light, adverse weather), feature loss causes tracking failures and drift. When an IMU is available, MORSE therefore adds it to the BA and to the per-frame prediction.
+
+IMU-radar pose prediction: During per-frame tracking, IMU and radar give the candidate pose. To estimate the pose and velocity accurately, we formulate an error-state Kalman filter that estimates the position and velocity from the IMU prediction and the radar ego velocity. The nominal state ( 𝐑 W B , 𝐩 , 𝐯 ) is propagated from the last keyframe or frame by the preintegrated IMU. The error state δ 𝐱 = [ δ 𝐩 ; δ 𝐯 ] (world frame) has the following covariance
+
+𝐏 = 𝚽 𝐏 a 𝚽 ⊤ + 𝐐 , 𝚽 = [ 𝐈 Δ t 𝐈 𝟎 𝐈 ] , (10)
+
+where 𝐏 a is the anchor’s marginal covariance and 𝐐 collects the preintegration and attitude uncertainty. Each radar scan in the frame interval gives the innovation 𝝂 = 𝐯 ^ R − 𝐯 R , with 𝐯 R the radar velocity predicted by ( 11 ):
+
+𝐯 R = 𝐑 R B ( 𝐑 W B ⊤ 𝐯 W B + 𝝎 B × 𝐭 B R ) . (11)
+
+The Jacobian of the measurement model is defined as 𝐇 = [ 𝟎 , 𝐑 R B 𝐑 W B ⊤ ] . The noise in measurement comes from three sources, the Gaussian noise of the Doppler measurements ( 5 ), the attitude uncertainty due to IMU noise, and a floor that accounts for small errors common to all returns. Hence the measurement noise covariance 𝐑 meas is
+
+𝐑 meas = 𝚲 R − 1 + σ c 2 𝐈 + 𝐆 𝚺 θ 𝐆 ⊤ (12)
+
+where 𝐆 is the measurement’s attitude Jacobian.
+
+A scan is accepted only if its innovation 𝝂 passes the gate 𝝂 ⊤ 𝐒 − 1 𝝂 ≤ χ 3 , 0.99 2 , with 𝐒 = 𝐇𝐏𝐇 ⊤ + 𝐑 meas , and then corrects the nominal position and velocity by a standard Kalman update. The rotation of the candidate pose comes from the IMU alone.
+
+Vision outages: When visual tracking is lost, the IMU-radar prediction dead-reckons the pose. The next frame anchors on the filter’s own posterior, keyframes without visual observations are held fixed in the radar BA, and every frame retries the projection search from the predicted pose, so tracking re-attaches to the same map once vision returns. Tracking is declared lost and a new map is created when the visual feature loss has persisted for more than 30 seconds or more than 1 second has passed without a radar scan.
+
+IV-D Two-Stage Radar-Visual Local BA
+
+Local mapping solves a sliding-window BA in two stages: Stage 1 estimates the ego motion and the stereo scale from radar, stereo and (optionally) inertial factors; Stage 2 then estimates the moving objects with the ego state fixed.
+
+IV-D 1 Stage 1: Radar-Visual Ego BA
+
+Stage 1 extends the local BA of ORB-SLAM3 [ 1 ] , whose keyframe window, monocular reprojection factors and robust kernels are kept. In stereo-radar mode, each keyframe i gains a world velocity 𝐯 i , and the window shares one stereo scale s (Sec. III ).
+
+Scaled stereo reprojection: A stereo observation 𝐳 i j = [ u L , v L , u R ] ⊤ of point 𝐗 j in keyframe i is predicted with the scaled projection ( 3 ),
+
+𝐞 i j vis = 𝐳 i j − π s ( 𝐑 C W , i 𝐗 j + 𝐭 C W , i , s ) , (13)
+
+so that every stereo observation also constrains s through the right-image coordinate u R . With s = 1 this is ORB-SLAM3’s stereo factor. Only static map points enter Stage 1.
+
+Radar ego velocity: Each keyframe with a valid scan receives the radar velocity of Sec. IV-A through the lever arm ( 2 ),
+
+𝐞 i ego = 𝐯 ^ R , i − 𝐑 R C ( 𝐑 C W , i 𝐯 i + 𝝎 i × 𝐭 C R ) , (14)
+
+weighted by the information of the least-squares estimate ( 5 ).
+
+Kinematics: Without an IMU, consecutive keyframes are linked by a trapezoidal constant-acceleration model,
+
+𝐞 i j kin = 𝐜 j − 𝐜 i − Δ t i j 2 ( 𝐯 i + 𝐯 j ) , (15)
+
+with σ kin = 1 2 σ a Δ t i j 2 for an acceleration noise σ a , and only for gaps below Δ t max .
+
+The stage-1 problem is
+
+min ⁡ ∑ { 𝐓 i , 𝐯 i } , s , { 𝐗 j } ⁡ ρ ⁡ ( ‖ 𝐞 i j vis ‖ 𝚺 vis 2 ) + ∑ ‖ 𝐞 i ego ‖ 𝚲 R , i − 1 2 + ∑ ∥ 𝐞 kin i j ∥ 2 σ kin 2 + ∥ s − s − ∥ 2 σ s 2 + ∑ ∥ 𝐯 i − 𝐯 ¯ i ∥ 2 σ v 2 , (16)
+
+where the last two terms are a random-walk prior on the scale of the previous window and a weak prior on each 𝐯 i ( σ v = 100 m/s), which keeps velocities without radar or kinematic constraints well-defined.
+
+Why s is observable: Radar fixes the keyframe velocities metrically ( 14 ), and the kinematic factor turns them into metric pose increments ( 15 ). The stereo factors tie those increments to the depths s b f 0 / ( u L − u R ) ( 13 ). A miscalibrated b f 0 , which vision alone cannot detect, is thus corrected online (Sec. V-B ); new frames and keyframes then use s b f 0 for their stereo depths. In the stereo-IMU-radar mode, preintegrated IMU factors [ 24 ] replace 𝐞 kin , as in ORB-SLAM3’s visual-inertial bundle adjustment. The scale is not observable if the vehicle is at standstill.
+
+IV-D 2 Stage 2: Object Velocity BA
+
+Stage 2 holds the keyframe poses, velocities and the stereo scale fixed at their Stage-1 values and estimates only the objects’ points and velocities.
+
+Dynamic stereo reprojection: A point 𝐗 j on object o , defined at its reference time t j , is at 𝐗 j + 𝐯 o ( t − t j ) at time t , so a stereo observation 𝐳 i j = [ u L , v L , u R ] ⊤ of 𝐗 j in keyframe i gives
+
+𝐞 i j obj = 𝐳 i j − π s ( 𝐑 C W , i ( 𝐗 j + 𝐯 o ( t i − t j ) ) + 𝐭 C W , i , s ) , (17)
+
+with the scaled projection ( 3 ). Observations of the same object at different times thus constrain 𝐯 o in all three directions, but only through stereo depth, whose uncertainty grows with range. It is possible that a keypoint or flow point does not have a match in the right image, or its depth is discarded by depth hygiene (Sec. IV-B ). If such a point previously had a stereo depth, or has a radar range factor (below), its monocular observation still enters ( 17 ), with the u R entry of its information matrix set to zero.
+
+Object Doppler: Each dynamic radar return k associated with object o (Sec. IV-B ) gives the Doppler residual
+
+e k D = b k − 𝐮 k ⊤ ( 𝐯 R , i − 𝐑 R C 𝐑 C W , i 𝐯 o ) (18)
+
+where 𝐯 R , i follows from the fixed Stage-1 state through ( 2 ).
+
+Object Range: For far-away objects, the stereo range might be either noisy or not available. However, radar range is generally available at far greater ranges. So we use the radar cluster of each object to assign a depth to the object’s points observed in each keyframe. The radar returns are used for depth estimation if the object is not static and has fewer than 3 stereo observations (matches in the right image). For finding the depth from radar cluster, we first compute the camera-frame depth of each radar return whose ego-compensated Doppler exceeds 2 m / s , split the returns into groups wherever the depth gap exceeds 1.5 m , and take the nearest group that contains at least max ⁡ ( 2 , 20 % ) of the moving returns. The object depth z r is the median depth of this group, with σ z = max ⁡ ( 0.5 m , E / 2 ) , where E is the group’s depth extent. The final check is that z r should be greater than 2 ⋅ b f , because stereo depth is a better estimate than radar at closer distance for each keypoint. The object range factor then becomes
+
+e i j range = z r , i − [ 𝐑 C W , i ( 𝐗 j + 𝐯 o ( t i − t j ) ) + 𝐭 C W , i ] z , (19)
+
+σ i j 2 = N i , o σ z 2 + σ p 2 ,
+
+where N i , o is the number of the object’s points observed in keyframe i , which share one radar measurement, and σ p allows for the extent of the object.
+
+Doppler constrains the radial velocity at long range, while stereo constrains the cross-range components, helped by the radar range factor at long range. The Stage-2 problem is
+
+min ⁡ ∑ ( i , j ) ∈ 𝒪 { 𝐯 o } , { 𝐗 j } ⁡ ρ obj ( 𝐞 i j obj ⊤ 𝛀 i j 𝐞 i j obj ) + ∑ k ∈ 𝒟 ρ τ ( ( e k D / σ D ) 2 ) + ∑ ( i , j ) ∈ ℛ ρ R ( ( e r a n g e i j / σ i j ) 2 ) + ∑ o ∥ 𝐯 o − 𝐯 o − ∥ 2 𝚺 o pr , (20)
+
+where 𝒪 , 𝒟 and ℛ are the object observations, object radar returns and range factors in the window, 𝛀 i j is the stereo information (zero u R entry for monocular observations), ρ obj and ρ R are Huber kernels, σ D is the floored Doppler noise (Sec. IV-A ), ρ τ is a Huber kernel at τ = 0.5 m/s, and at most N max returns per object and keyframe. The last term is a random-walk prior on the previous estimate 𝐯 o − , with 𝚺 o pr = ( σ prev 2 + σ a 2 Δ t 2 ) 𝐈 , which limits how fast 𝐯 o can change between successive BAs. A new object starts from its velocity seed if the seed is at most 1 s old, otherwise from zero with σ = 10 m/s.
+
+𝚺 o is the covariance of the object’s velocity after Stage 2. It is obtained from the information matrix of 𝐯 o with the object’s points marginalized out, and it is enlarged by the fit’s χ 2 per degree of freedom when the residuals are larger than expected. Since Stage 2 holds the ego state fixed, 𝚺 o does not include the ego uncertainty and is therefore optimistic. The minimum speed v min in Eq. ( 21 ) protects the test against this.
+
+IV-E Moving / Static Decision
+
+After each Stage-2 BA, an object is labelled MOVING, STATIC or POTENTIAL (undecided). It becomes MOVING when
+
+MOVING ⇔ 𝐯 o ⊤ 𝚺 o − 1 𝐯 o > χ 3 , 0.99 2 ∧ ‖ 𝐯 o ‖ > v min (21)
+
+where v min = 1 m / s .
+
+Labelling a moving object as static is the more dangerous error, so STATIC requires stronger evidence. An object is confidently static when every eigen direction ( 𝐞 k , σ k ) of 𝚺 o with σ k ≤ σ obs = 1 m / s (a direction the measurements constrain) is below v min with a 2 σ margin: | 𝐯 o ⊤ 𝐞 k | + 2 σ k < v min , and the object has been observed for at least 1 second. Restricting the test to measured directions lets radar-only far objects, observed mainly radially, be classified. After two consecutive confident BAs the object becomes STATIC: 𝐯 o is fixed to zero and its keypoints return to ego tracking. A STATIC object whose points stop fitting, or whose radar returns move radially, reverts to POTENTIAL.
+
+IV-F Implementation
+
+YOLO11-seg is exported to ONNX with FP16 precision and runs in parallel with ORB extraction, and the segmentation computation is offloaded to a GPU (an RTX 4060 laptop GPU). Both BA stages use g2o solver [ 25 ] with 10 iterations each. Per-frame tracking takes 76 ms on TruckDrive and 91 ms on TruckScenes (median, 10 Hz input).
+
+V Experiments and Results
+
+V-A Setup
+
+Datasets. We use four datasets. TruckDrive [ 26 ] (5 highway scenes, objects annotated beyond 200 m, no IMU) and TruckScenes [ 27 ] (10 urban and highway scenes; day, night, rain, snow) have object ground truth. We evaluate moving-object segmentation and tracking on these two. HeRCULES [ 28 ] and DIDLM [ 29 ] have IMU data but no object labels. We use them for localization and show their object results in the supplementary video. From HeRCULES we take mountain-day (3.9 km) and mountain-night (2.8 km, with an unlit stretch). From DIDLM we take H-B-R-N (162 m, night, rain, glare) and H-BS-R-D (2.0 km, day, rain). Night images are brightened (gamma, CLAHE) for all visual methods. All runs use a laptop with an RTX 4060 (8 GB) and 16 GB RAM.
+
+Baselines. Visual: ORB-SLAM3 [ 1 ] (stereo, stereo-inertial), DynaSLAM [ 3 ] , VDO-SLAM [ 11 ] , DynOSAM [ 12 ] , DynaVINS [ 9 ] (visual-inertial for dynamic environments). Radar: GeoRIO [ 16 ] (radar-inertial), RadVIO [ 5 ] (visual-radar-inertial), CR3DT [ 30 ] (radar-camera based 3D object detection and tracking) and the Doppler object-velocity estimators of [ 18 ] and [ 19 ] . CR3DT is evaluated zero-shot. All baselines use their published parameters, with one setting for all sequences. We changed a setting only when a method would not run otherwise: RadVIO starts from the radar velocity, since its zero-velocity start diverges on moving starts; DynOSAM runs without marginalization, since its fixed-lag smoother fails in GTSAM; DynaSLAM and VDO-SLAM get extra memory. DynaVINS does not run without IMU, hence it could not be benchmarked on TruckDrive.
+
+Metrics. We report ATE after SE(3) alignment, which keeps the scale error, and the Sim(3) scale (1 = metric). An object frame is velocity-correct if it is labeled MOVING with error ≤ max ⁡ ( 2 m/s , 10 % ) . An object frame is segmented if it is covered by a track. Moving precision counts MOVING tracks on static objects as false positives. If there is tracking loss or map-fragmentation, results are reported on the largest continuously tracked portion of the trajectory.
+
+TABLE I: Localization: ATE SE(3) [m] and Sim(3) scale. TruckDrive, TruckScenes: mean ± std over scenes (scenes with a trajectory in parentheses; scale without the stationary scene 05); others: over 3 runs. One run: GeoRIO, RadVIO (deterministic), HeRCULES DynaSLAM/VDO-SLAM, TruckDrive VDO-SLAM/DynOSAM. VDO-SLAM: online poses. –: n/a; No LC: no loop on the sequence; lost: < 50 % tracked; div.: diverged (ATE > 1 km); × : crash.
+
+TruckDrive (5 scenes) TruckScenes (10 scenes) HeRCULES night HeRCULES day DIDLM H-B-R-N DIDLM H-BS-R-D
+
+Method ATE Scale ATE Scale ATE Scale ATE Scale ATE Scale ATE Scale
+
+ORB-SLAM3 (stereo) 6.66 ± 0.70 0.970 2.19 ± 3.49 0.981 114.97 ± 32.42 1.309 50.53 ± 0.69 1.218 6.70 ± 0.45 0.850 19.96 ± 2.38 0.961
+
+ORB-SLAM3 (stereo-inertial) – – 13.15 ± 33.32 (8) 0.917 36.23 ± 13.72 1.075 26.81 ± 0.35 1.104 7.54 ± 4.93 0.846 23.45 ± 5.72 0.993
+
+DynaSLAM 6.39 ± 0.63 0.971 7.38 ± 17.08 0.984 lost – 58.73 1.229 lost – lost –
+
+VDO-SLAM 11.50 ± 12.51 0.994 14.05 ± 40.40 0.890 372.25 0.118 227.44 0.677 4.24 ± 0.53 0.918 202.71 ± 5.85 1.082
+
+DynOSAM 6.49 ± 1.57 0.971 16.19 ± 46.10 (9) 0.900 × × × × 16.75 ± 0.13 0.650 × ×
+
+GeoRIO – – 11.98 ± 30.79 (9) 0.886 45.76 0.985 40.11 0.967 2.16 1.030 35.96 1.055
+
+RadVIO – – 261.14 ± 359.85 18.232 46.16 0.937 22.49 1.007 1.88 1.031 59.56 1.108
+
+DynaVINS – – 45.57 ± 88.84 1.77 div. – div. – 14.11 ± 3.25 0.89 32.30 ± 2.61 0.98
+
+MORSE stereo-radar 1.78 ± 0.75 0.992 0.33 ± 0.44 1.003 35.43 ± 5.45 1.097 12.05 ± 0.52 1.035 3.50 ± 0.23 0.934 15.34 ± 1.43 0.966
+
+MORSE stereo-IMU-radar – – 0.20 ± 0.15 1.005 2.14 ± 0.58 0.998 2.98 ± 2.00 0.999 2.83 ± 0.13 1.050 10.15 ± 0.93 1.016
+
+MORSE stereo-IMU-radar w/o LC – – No LC No LC 18.87 ± 1.89 0.982 20.33 ± 5.23 0.991 No LC No LC 27.79 ± 0.36 1.056
+
+Fig. 3: Localization performance on HerCULES and DIDLM.
+
+V-B Localization
+
+Table I and Fig: 3 summarizes the localization performances on sequences. On the TruckDrive highway, MORSE lowers the ATE 3.7 × relative to ORB-SLAM3 and holds the scale within 1% (0.992); ORB-SLAM3, DynaSLAM and DynOSAM keep the stereo scale bias of 3%, which vision cannot observe. At mountain-night, MORSE (stereo-IMU-radar) crosses the dark stretch in one map without tracking loss, whereas stereo-inertial ORB-SLAM3 loses tracking. Without loop closure, MORSE reaches 18.87 m there, still about half the error of stereo-inertial ORB-SLAM3 and less than half that of GeoRIO and RadVIO. DynaSLAM never re-initializes after a tracking loss and tracks less than half of HeRCULES night and both DIDLM sequences (“lost”). On HeRCULES night, MORSE stereo-radar loses tracking repeatedly. DynOSAM’s static smoother fails (GTSAM indeterminate linear system) on HeRCULES night and H-BS-R-D, and exceeds the available RAM on mountain-day. On DIDLM H-B-R-N, the shortest sequence (162 m with low-light, rain and glare), MORSE stereo-IMU-radar loses frames to initialization and does not perform the best.
+
+Vision outages: To test robustness further, we black out the images (all pixels set to 0) over three sections of HeRCULES night while keeping IMU and radar. Over a 10 s straight stretch (93 m), a 10 s turn (87 m) and a 28 s, 128 ∘ turn (214 m), MORSE drifts by 0.69, 3.50 and 4.23 m (0.7%, 4.0% and 2.0% of the path) with a rotation error below 5 ∘ , and once vision returns it re-attaches to the same map. ORB-SLAM3’s stereo-inertial mode loses tracking during the blackouts and has to create new maps.
+
+Calibration: The bias in stereo baseline due to calibration error is corrected online in MORSE. ORB-SLAM3 with bf corrected by MORSE’s converged scale reaches 2.22 m, against 6.66 m uncorrected and 1.78 m for MORSE. The scale alone explains a lot of the gain (about 91%), and MORSE is still better on all 5 scenes on TruckDrive. With the stereo baseline perturbed on purpose, the scale state recovers errors from − 5 to + 2 % on both tested scenes (28_1: − 10 to + 10 %; 28_3: − 5 to + 2 %; + 10 % diverges on 28_3).
+
+TABLE II: MOS by range: segmented / velocity-correct recall. TruckScenes: MORSE stereo-IMU-radar. –: outside sensing range.
+
+Method 0–60 m 60–120 m 120–200 m 200+ m
+
+TruckDrive
+
+VDO-SLAM [ 11 ] .20/.19 .00/.00 .00/.00 .00/.00
+
+DynOSAM [ 12 ] .21/.20 .00/.00 .00/.00 .00/.00
+
+Dual-Doppler [ 18 ] .95/.88 .99/.70 .94/.37 .93/.35
+
+RLS-Doppler [ 19 ] .95/.75 .99/.55 .94/.31 .93/.33
+
+CR3DT [ 30 ] .21/.00 – – –
+
+MORSE .95 / .92 .99 / .91 .94 / .84 .93 / .70
+
+TruckScenes
+
+VDO-SLAM [ 11 ] .23/.16 .00/.00 .00/.00 –
+
+DynOSAM [ 12 ] .02/.02 .00/.00 .00/.00 –
+
+Dual-Doppler [ 18 ] .90/.37 .70/.15 .43/.07 –
+
+RLS-Doppler [ 19 ] .90/.25 .70/.08 .43/.05 –
+
+CR3DT [ 30 ] .19/.10 .01/.00 – –
+
+MORSE .90 / .61 .70 / .29 .43 / .16 –
+
+V-C Moving Objects
+
+Objects moving faster than 1m/s with atleast half of their box visible are scored during evaluation. MORSE segments 93–99% of the moving objects at every range and estimates a correct velocity for 92%, 91%, 84% and 70% of them at 0–60, 60–120, 120–200 and beyond 200 m on TruckDrive (Table II ), with a moving precision of 1.000. On TruckScenes it reaches 61%, 29% and 16%. VDO-SLAM and DynOSAM segment 20% within 60 m on truckdrive and almost nothing beyond, since they rely on stereo depth which is noisy beyond 60 m. The Doppler-only estimators work on MORSE’s own tracks and radar returns and ground-truth ego motion, so they segment the same objects; they are competitive within 60 m (Dual-Doppler 88%) but fall to 31–37% beyond 120 m. CR3DT is evaluated zero-shot and segments 21% within 60 m but estimates no correct velocity on TruckDrive, with 10% correct velocity estimated on TruckScenes within 60 m.
+
+V-D Ablation and Runtime
+
+TABLE III: MOS ablation: velocity-correct recall (3 runs). S → M refers to GT Static objects classified as Moving
+
+TruckScenes TruckDrive
+
+Variant 0–60 all S → M 0–60 200+ all
+
+Full MORSE .608 .454 157 .916 .700 .820
+
+− radar on objects .435 .296 82 .783 .175 .478
+
+− radar-cued windows .602 .435 161 .912 .618 .790
+
+− radar clusters .594 .438 238 .915 .688 .816
+
+− velocity seed .568 .419 89 .912 .635 .794
+
+− flow tracks .546 .410 165 .910 .655 .802
+
+− radar range factor .603 .440 152 .919 .624 .787
+
+We ablate localization and MOS separately. With radar used only in the per-frame motion prior (Sec. IV-C ), the TruckDrive ATE stays at 6.62 m . Adding the radar ego factors to the BA brings it to 4.26 m ( − 36 %), and adding the scale state brings it to 1.85 m ( − 57 %). MOS does not degrade localization ( 1.78 m ). A coupled ego–object BA gives the same accuracy ( 1.80 m ) at a higher local-BA cost (175 vs 168 ms median), so the two stages lose nothing.
+
+In Table III , Each row removes one component. Without radar clusters, an object takes the returns inside its stereo depth window. Without flow tracks, association uses box overlap and descriptor votes only. Without radar in the object stage, MORSE’s velocity-correct recall falls to 78% within 60 m and 17% beyond 200 m. In Table III , the rows without radar on objects and without the velocity seed have a lower S → M only because they report fewer objects as MOVING. The radar-cued windows, the range factor and the velocity seed carry the long range (beyond 200 m: .700 → .618, .624 and .635).
+
+VI Conclusion and Future Work
+
+In this work, we present MORSE, a multimodal, real-time pipeline for simultaneous moving object segmentation, ego localization and mapping that utilizes radar, stereo images and optionally an IMU for ego motion and dynamic object state estimation. We show the performance of this algorithm in multiple environments like highways, urban environments across multiple conditions (day, night, rain, glare). We show better performance than vision-based, radar-based and visual-inertial-radar algorithms on both localization and MOS metrics, except on the shortest, straightest sequence (H-B-R-N) where RadVIO and GeoRIO outperform it. The limitation of the current method is that beyond 200 m, velocity-correct recall on TruckDrive drops to 70% (TruckScenes: 16% at 120–200 m). Radar observes only the radial velocity, and the lateral component of a distant object rests on few image points. Future work will run MORSE on a vehicle rather than on datasets and add modalities such as lidar for precise localization and moving object tracking in adverse weather conditions.
+
+References
+
+[1] C. Campos, R. Elvira, J. J. G. Rodríguez, J. M. Montiel, and J. D. Tardós (2021) Orb-slam3: an accurate open-source library for visual, visual–inertial, and multimap slam . IEEE transactions on robotics 37 ( 6 ), pp. 1874–1890 . Cited by: §I , §IV-D1 , §IV , §V-A .
+
+[2] M. Bloesch, M. Burri, S. Omari, M. Hutter, and R. Siegwart (2017) Iterated extended kalman filter based visual-inertial odometry using direct photometric feedback . The International Journal of Robotics Research 36 ( 10 ), pp. 1053–1072 . Cited by: §I .
+
+[3] B. Bescos, J. M. Fácil, J. Civera, and J. Neira (2018) DynaSLAM: tracking, mapping, and inpainting in dynamic scenes . IEEE robotics and automation letters 3 ( 4 ), pp. 4076–4083 . Cited by: §I , §II-A , §V-A .
+
+[4] B. Bescos, C. Campos, J. D. Tardós, and J. Neira (2021) DynaSLAM ii: tightly-coupled multi-object tracking and slam . IEEE robotics and automation letters 6 ( 3 ), pp. 5191–5198 . Cited by: §I , §II-A .
+
+[5] M. Nissov, M. Singh, and K. Alexis (2026) Tightly-coupled radar-visual-inertial odometry . European Journal of Control , pp. 101601 . Cited by: §I , §II-B , §V-A .
+
+[6] D. Zhu and G. Yang (2025) RDynaSLAM: fusing 4d radar point clouds to visual slam in dynamic environments . Journal of Intelligent & Robotic Systems 111 ( 1 ), pp. 11 . Cited by: §I , §II-B .
+
+[7] Z. Xu, X. Zhan, Y. Xiu, C. Suzuki, and K. Shimada (2023) Onboard dynamic-object detection and tracking for autonomous robot navigation with rgb-d camera . IEEE Robotics and Automation Letters 9 ( 1 ), pp. 651–658 . Cited by: §I , §II-C .
+
+[8] Z. Xu, H. Shen, X. Han, H. Jin, K. Ye, and K. Shimada (2025) LV-dot: lidar-visual dynamic obstacle detection and tracking for autonomous robot navigation . arXiv preprint arXiv:2502.20607 . Cited by: §I , §II-C .
+
+[9] S. Song, H. Lim, A. J. Lee, and H. Myung (2022) DynaVINS: a visual-inertial slam for dynamic environments . IEEE Robotics and Automation Letters 7 ( 4 ), pp. 11523–11530 . Cited by: §II-A , §V-A .
+
+[10] J. He, M. Li, Y. Wang, and H. Wang (2023) OVD-slam: an online visual slam for dynamic environments . IEEE Sensors Journal 23 ( 12 ), pp. 13210–13219 . Cited by: §II-A .
+
+[11] J. Zhang, M. Henein, R. Mahony, and V. Ila (2020) VDO-slam: a visual dynamic object-aware slam system . arXiv preprint arXiv:2005.11052 . Cited by: §II-A , §V-A , TABLE II , TABLE II .
+
+[12] J. Morris, Y. Wang, M. Kliniewski, and V. Ila (2025) Dynosam: open-source smoothing and mapping framework for dynamic slam . IEEE Transactions on Robotics . Cited by: §II-A , §V-A , TABLE II , TABLE II .
+
+[13] C. Doer and G. F. Trommer (2020) Radar inertial odometry with online calibration . In 2020 European Navigation Conference (ENC) , pp. 1–10 . External Links: Document Cited by: §II-B .
+
+[14] C. Kim, G. Bae, W. Shin, S. Wang, and H. Oh (2025) EKF-based radar-inertial odometry with online temporal calibration . IEEE Robotics and Automation Letters 10 ( 7 ), pp. 7230–7237 . External Links: Document Cited by: §II-B .
+
+[15] K. Burnett, A. P. Schoellig, and T. D. Barfoot (2024) Continuous-time radar-inertial and lidar-inertial odometry using a gaussian process motion prior . IEEE Transactions on Robotics 41 , pp. 1059–1076 . Cited by: §II-B .
+
+[16] W. Yang, D. Lee, M. Jung, and A. Kim (2026) Geometrically-constrained radar-inertial odometry via continuous point-pose uncertainty modeling . IEEE Robotics and Automation Letters 11 ( 5 ), pp. 6098–6105 . Cited by: §II-B , §V-A .
+
+[17] C. L. Gentil, D. Lisus, and T. D. Barfoot (2026) 3DRO: lidar-level se (3) direct radar odometry using a 2d imaging radar and a gyroscope . arXiv preprint arXiv:2604.12027 . Cited by: §II-B .
+
+[18] D. Kellner, M. Barjenbruch, J. Klappstein, J. Dickmann, and K. Dietmayer (2014) Instantaneous full-motion estimation of arbitrary objects using dual doppler radar . In 2014 IEEE Intelligent Vehicles Symposium Proceedings , pp. 324–329 . Cited by: §II-C , §V-A , TABLE II , TABLE II .
+
+[19] N. B. Gosala and X. Meng (2020) An rls-based instantaneous velocity estimator for extended radar tracking . In 2020 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS) , pp. 2273–2280 . Cited by: §II-C , §V-A , TABLE II , TABLE II .
+
+[20] D. Kellner, M. Barjenbruch, J. Klappstein, J. Dickmann, and K. Dietmayer (2013) Instantaneous ego-motion estimation using doppler radar . In 16th International IEEE Conference on Intelligent Transportation Systems (ITSC 2013) , Vol. , pp. 869–874 . External Links: Document Cited by: §IV-A .
+
+[21] R. Khanam and M. Hussain (2024) Yolov11: an overview of the key architectural enhancements . arXiv preprint arXiv:2410.17725 . Cited by: §IV-B .
+
+[22] Y. Zhang, P. Sun, Y. Jiang, D. Yu, F. Weng, Z. Yuan, P. Luo, W. Liu, and X. Wang (2022) Bytetrack: multi-object tracking by associating every detection box . In European conference on computer vision , pp. 1–21 . Cited by: §IV-B .
+
+[23] N. Wojke, A. Bewley, and D. Paulus (2017) Simple online and realtime tracking with a deep association metric . In 2017 IEEE international conference on image processing (ICIP) , pp. 3645–3649 . Cited by: §IV-B .
+
+[24] C. Forster, L. Carlone, F. Dellaert, and D. Scaramuzza (2016) On-manifold preintegration for real-time visual–inertial odometry . IEEE transactions on robotics 33 ( 1 ), pp. 1–21 . Cited by: §IV-D1 .
+
+[25] R. Kümmerle, G. Grisetti, H. Strasdat, K. Konolige, and W. Burgard (2011) G2o: a general framework for graph optimization . In 2011 IEEE International Conference on Robotics and Automation , Vol. , pp. 3607–3613 . External Links: Document Cited by: §IV-F .
+
+[26] F. Ghilotti, E. Palladin, S. Brucker, A. Sigal, M. Bijelic, and F. Heide (2026) TruckDrive: long-range autonomous highway driving dataset . In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , Cited by: §V-A .
+
+[27] F. Fent, F. Kuttenreich, F. Ruch, F. Rizwin, S. Juergens, L. Lechermann, C. Nissler, A. Perl, U. Voll, M. Yan, et al. (2024) Man truckscenes: a multimodal dataset for autonomous trucking in diverse conditions . Advances in Neural Information Processing Systems 37 , pp. 62062–62082 . Cited by: §V-A .
+
+[28] H. Kim, M. Jung, C. Noh, S. Jung, H. Song, W. Yang, H. Jang, and A. Kim (2025) Hercules: heterogeneous radar dataset in complex urban environment for multi-session radar slam . In 2025 IEEE International Conference on Robotics and Automation (ICRA) , pp. 4649–4656 . Cited by: §V-A .
+
+[29] W. Gong, C. He, K. Su, Q. Li, T. Wu, and Z. J. Wang (2025) DIDLM: a slam dataset for difficult scenarios featuring infrared, depth cameras, lidar, 4d radar, and others under adverse weather, low light conditions, and rough roads . IEEE Transactions on Intelligent Transportation Systems . Cited by: §V-A .
+
+[30] N. Baumann, M. Baumgartner, E. Ghignone, J. Kühne, T. Fischer, Y. Yang, M. Pollefeys, and M. Magno (2024) Cr3dt: camera-radar fusion for 3d detection and tracking . In 2024 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS) , pp. 4926–4933 . Cited by: §V-A , TABLE II , TABLE II .

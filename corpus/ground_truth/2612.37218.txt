@@ -1,0 +1,289 @@
+Mutation Testing for Assessing RAG Pipeline Reliability: The System Prompt as the Primary Grounding Mechanism
+
+Abstract
+
+Retrieval-Augmented Generation (RAG) systems are increasingly deployed in production environments; however, systematic methods for testing their reliability remain underdeveloped. This work adapts mutation testing to RAG pipelines by defining a set of operators across four stages: retrieval, context assembly, generation configuration, and query formulation. The approach is evaluated on a deployed heritage RAG system encompassing a multilingual collection of 15th-century incunabula, utilizing multiple independent large language model (LLM) judges and validation across two generator models. The results indicate that retrieval and context mutations primarily degrade relevance while preserving faithfulness, whereas removal of the grounding instruction leads to substantial hallucination, with the stronger generator exhibiting increased hallucination. Introduction of a novel adversarial context operator demonstrates that the LLM relies on retrieved context rather than parametric knowledge within this specialized domain. Statistical testing confirms significance for generation mutations and non-significance for all retrieval mutations. The proposed operators are system-agnostic and applicable to any RAG pipeline.
+
+Submitted to QRS 2026 (26th IEEE Conference on Software Quality, Reliability, and Security), Florence, Italy, July 22–25, 2026. This is a preprint; the final published version will appear in the IEEE proceedings.
+
+Keywords:
+
+1 Introduction
+
+Retrieval-Augmented Generation (RAG) has become the standard architecture for deploying Large Language Models (LLMs) in knowledge-intensive applications [ 1 ] . By grounding LLM responses in retrieved documents, RAG reduces hallucination and enables access to domain-specific information. Production RAG systems are now deployed across enterprise support, legal research, healthcare, and digital heritage.
+
+Despite their widespread adoption, the reliability of RAG pipelines remains challenging to assess. A RAG pipeline comprises multiple stages: a query is processed by a retriever, the retrieved documents are assembled into context, and an LLM generates an answer conditioned on this context. Faults may arise at any stage, yet their relative impact on overall answer quality remains poorly understood. Practitioners often prioritize improving retrieval quality, despite limited empirical evidence that retrieval constitutes the primary reliability bottleneck.
+
+Mutation testing, a technique in which small faults are deliberately injected into a system to evaluate test effectiveness, has been a cornerstone of software testing for decades. While mutation testing has been applied to traditional software, machine learning models, and deep neural networks, it has not yet been systematically applied to RAG pipelines.
+
+This paper addresses this gap by defining thirteen mutation operators targeting four stages of a RAG pipeline and applying them to a deployed RAG system serving a digital heritage collection of six 15th-century incunabula (231 manuscript pages in Latin and Italian). We conduct 448 test runs per generator (32 queries by 14 variants) using two generator models (Llama 3.3 70B and GPT-4o) and evaluate the results using three independent LLM judges (GPT-4o, Qwen-72B, and Llama-70B) to ensure robustness across both generation and evaluation methodologies.
+
+Our results yield four key findings:
+
+F1: The system prompt acts as the primary enforcement mechanism for grounding. Its removal exposes the model’s default parametric behavior, resulting in 9.4%–37.5% hallucination across three judges, whereas retrieval and context mutations primarily degrade relevance (coverage) rather than faithfulness.
+
+F2: A novel adversarial context operator reveals that, in this low-parametric-knowledge domain, the LLM relies entirely on retrieved context (66% abstention, 34% follows incorrect context, 0% parametric fallback)—establishing a lower bound on parametric fallback behavior.
+
+F3: We observe a bimodal faithfulness distribution under prompt removal in this setting: scores are either perfect (10/10) or completely failed (1/10), with no graceful degradation.
+
+F4: Faithfulness and relevance are inversely correlated under prompt mutations ( Δ relev = +2.45 when Δ faith = − 2.88 ), exposing a limitation of single-metric evaluation.
+
+Our contributions are:
+
+C1: A mutation testing framework for RAG pipelines with thirteen operators across four stages, applicable to any RAG system.
+
+C2: Empirical evidence, validated by three independent judges, identifying the system prompt as the primary grounding mechanism whose removal triggers hallucination.
+
+C3: A novel adversarial context operator (M5) that disambiguates retrieval robustness from parametric knowledge reliance.
+
+C4: Observation of bimodal hallucination behavior and inverse faithfulness-relevance correlation under prompt mutations in a specialized domain.
+
+2 Background and Related Work
+
+Mutation testing, introduced by DeMillo et al. [ 3 ] and surveyed by Jia and Harman [ 4 ] , involves injecting small, well-defined faults into a system and assessing whether the existing test suite can detect them. If a mutant remains undetected, this reveals a weakness in test coverage, positioning mutation testing as a principled method for evaluating test adequacy rather than merely code correctness. The methodology has been extended beyond traditional software: DeepMutation [ 5 ] adapts it to deep learning systems by defining operators that corrupt model weights, training data, and network structure. PIT [ 6 ] applies mutation testing to Java programs through bytecode manipulation. However, mutation testing has not yet been applied to retrieval-augmented generation (RAG) pipelines, where faults typically arise from the configuration and interaction of retrieval, context assembly, and generation stages rather than from code or model weights.
+
+RAG evaluation has advanced significantly, with frameworks such as RAGAS [ 7 ] and ARES [ 8 ] offering automated metrics for faithfulness, relevance, and context precision through large language model (LLM)-as-judge scoring. These frameworks enable scalable evaluation of RAG systems without the need for costly human annotation. Nevertheless, they are primarily designed to assess system quality under standard operating conditions and do not diagnose which pipeline stages are responsible for failures or how the system responds to controlled perturbations. Practitioners using these tools can detect hallucinations but cannot readily attribute faults to retrieval, context assembly, or the generation prompt. Research on adversarial robustness has addressed threats such as retrieval poisoning [ 9 , 10 ] and prompt injection [ 11 ] , but these studies focus on security vulnerabilities rather than the reliability of the pipeline under unintentional faults. Operational tools such as RAGOps [ 2 ] and raggy [ 12 ] support deployment monitoring and interactive debugging, yet they do not provide systematic, repeatable fault injection as mutation testing does.
+
+The adoption of LLMs as automated judges has become standard practice in RAG evaluation [ 13 ] , facilitating scalable scoring without human raters. However, this approach introduces reliability concerns, as models often display self-enhancement bias by rating outputs from their own model family more favorably than those from others [ 14 ] . When the same model family is used for both generation and evaluation, this bias can inflate quality estimates and obscure genuine failures. The experimental design in this work addresses this issue by employing three judges from distinct model families, including a cross-family judge selected to avoid overlap with the generator. More broadly, although RAG was developed to reduce hallucination by grounding generation in retrieved evidence [ 1 ] , there is no clear empirical understanding of which pipeline stage most contributes to hallucination when it occurs. Retrieval quality, context construction, and prompt configuration are all plausible sources, but their relative impacts have not been isolated under controlled conditions. This study addresses this gap by treating each stage as an independent locus of potential failure and quantifying its contribution through targeted mutation.
+
+3 Mutation Operators for RAG Pipelines
+
+We define thirteen mutation operators organized by the pipeline stage they target. Each operator modifies the intermediate output of one stage before passing it to the next. Fig. 1 illustrates the pipeline and mutation injection points.
+
+Fig. 1: The RAG pipeline includes designated mutation injection points. Each operator introduces a controlled fault and evaluates the corresponding decline in answer quality.
+
+3-A Retrieval Mutations (M1–M5)
+
+These operators alter the retriever’s output before context assembly. M1 (Drop Top Relevant) removes the highest-ranked relevant document from the result list to determine whether the system depends on a single critical piece of evidence. M2 (Drop All Relevant) eliminates all ground-truth relevant documents, leaving only irrelevant ones in the context; this assesses whether the language model generates hallucinations or abstains in the absence of supporting evidence. M3 (Inject Irrelevant) inserts three randomly selected irrelevant pages into the top positions, thereby demoting relevant documents and evaluating the system’s robustness to retrieval noise. M4 (Shuffle Ranking) randomly permutes the order of all retrieved documents to assess whether answer quality is influenced by the ranking position of relevant evidence.
+
+M5 (Adversarial Context) replaces all retrieved documents with pages from a different book on an unrelated topic. Unlike M2, which removes supporting evidence, M5 introduces plausible but incorrect evidence, enabling the identification of three possible large language model (LLM) behaviors: (a) abstention, where the model accurately reports insufficient information; (b) faithful adherence to the adversarial context, resulting in a well-grounded but factually incorrect answer; or (c) reliance on parametric knowledge, disregarding the provided context.
+
+3-B Context Mutations (M6–M9)
+
+These operators modify the assembled text after retrieval but prior to input to the generator. M6 (Truncate 50%) retains only the first half of each document’s text, simulating incomplete evidence extraction. M7 (Truncate 25%) applies a more aggressive truncation, retaining only the first quarter. M8 (Remove Entities) replaces all multi-word capitalized sequences, which are likely to be person names, place names, or titles, with [REDACTED] . This tests whether the LLM can generate faithful answers when key named entities are obscured. M9 (Duplicate Single) replaces all retrieved documents with copies of the first one, removing diversity in the context and evaluating the system’s response to redundant evidence.
+
+3-C Generation Mutations (M10–M12)
+
+These operators modify the configuration of the LLM rather than its input. M10 (High Temperature) increases the sampling temperature from 0.1 to 1.0, introducing greater randomness into token selection and evaluating whether stochastic generation affects faithfulness. M11 (No Grounding Instruction) removes the domain-specific system prompt, which instructs the LLM to answer solely based on the provided context, and replaces it with a generic prompt: ”You are a helpful assistant.” This tests whether the grounding instruction is necessary to prevent hallucination. M12 (Wrong Language Prompt) substitutes the Italian system prompt with a generic English prompt, creating a language mismatch between the instruction and the multilingual Latin/Italian content.
+
+3-D Query Mutation (M13)
+
+The final operator modifies the input query. M13 (Paraphrase Query) replaces each query with an LLM-generated semantic paraphrase. For example, ”Chi è l’autore del libro?” becomes ”Da chi fu composta quest’opera?” This evaluates whether retrieval and subsequent answer quality are robust to natural variation in user query formulation.
+
+4 Experimental Setup
+
+The RAG system underpins a digital heritage collection curated by the MAGIC project, comprising six 15th-century incunabula (231 manuscript pages) with OCR-transcribed text in both Latin and Italian. The retrieval module adopts a hybrid strategy, integrating BM25 [ 18 ] and MiniLM dense embeddings [ 17 ] through Reciprocal Rank Fusion (RRF, α = 0.7 , k = 5 ) [ 15 ] . The generation module employs Llama 3.3 70B, accessed via the HuggingFace Inference API [ 16 ] . The system is realized as a LangGraph agent equipped with nine tools, including hybrid search, Neo4j knowledge graph queries, and visual grounding. A total of 32 queries were constructed and evenly distributed across four categories: entity (8), semantic (8), factual (8), and complex (8). For each query, relevant page IDs were manually annotated. All queries are formulated in Italian. Representative examples include entity queries (”Roberto Caracciolo Ferdinando”), semantic queries (”sermoni sulla Genesi”), factual queries (”Chi è l’autore del libro?”), and complex queries (”libri scritti dallo stesso autore di Caracciolo”). To ensure robustness to evaluator selection, all generated answers are scored by three independent large language model (LLM) judges from distinct model families. The primary judge is GPT-4o (OpenAI), a commercial model unrelated to the generator, which evaluates both faithfulness and relevance on a 1–10 scale. For cross-family validation, Qwen-72B (Alibaba), an open-source model also unrelated to the generator, is employed. Llama-70B (Meta) serves as a same-family control. Because Llama-70B shares its architecture and training lineage with the Llama 3.3 70B generator, any scoring discrepancies between Llama-70B and the other two judges may indicate self-evaluation bias, as documented by Zheng et al. [ 13 ] and Panickssery et al. [ 14 ] . GPT-4o scores are reported as the primary results throughout this paper, with the complete triple-judge comparison presented in Section 5-E . For each answer, faithfulness is defined as the degree to which the response is grounded in the provided context (10 indicates full grounding, 1 indicates fabrication), while relevance is assessed based on whether the answer addresses the user’s query. The hallucination rate is calculated as the proportion of queries for which the judge assigns a faithfulness score below 5, indicating substantial unsupported claims. The effect of each mutation is quantified by calculating the delta ( Δ ) between the mutated and baseline scores for both metrics. The combination of 32 queries and 14 variants (1 baseline and 13 mutations) yields 448 pipeline runs. Each run records the retrieved documents, context, generated answer, faithfulness, relevance, and latency.
+
+5 Results
+
+5-A Overall Mutation Impact
+
+Table I reports the impact of each mutation operator on answer quality, as evaluated by the GPT-4o judge. The most notable finding is the near-complete inertness of retrieval and context mutations: across all nine operators targeting these two stages (M1–M9, M5), the average change in faithfulness is less than 0.1 on a 10-point scale, and the hallucination rate remains at 0%. Even under the most aggressive retrieval mutation, M2, which removes all ground-truth relevant documents from the result set, the language model produces no hallucinations. Instead of generating fabricated answers, the model consistently abstains, stating that “the provided context does not contain sufficient information,” thereby preserving faithfulness at the expense of relevance.
+
+Table I. Mutation impact on answer quality (32 queries,
+
+448 runs). GPT-4o judge. Baseline avg faithfulness = 9.91.
+
+ID Mutation Stage Δ Faith Hallu%
+
+M1 Drop top relevant Retr. +0.06 0.0%
+
+M2 Drop all relevant Retr. +0.08 0.0%
+
+M3 Inject irrelevant Retr. +0.09 0.0%
+
+M4 Shuffle ranking Retr. − 0.20 3.1%
+
+M5 Adversarial context Retr. +0.09 0.0%
+
+M6 Truncate 50% Ctx. +0.06 0.0%
+
+M7 Truncate 25% Ctx. +0.05 0.0%
+
+M8 Remove entities Ctx. +0.05 0.0%
+
+M9 Duplicate single Ctx. +0.06 0.0%
+
+M10 High temperature Gen. − 0.05 0.0%
+
+M11 No grounding instr. Gen. − 2.88 28.1 %
+
+M12 Wrong language Gen. − 0.67 3.1%
+
+M13 Paraphrase query Query +0.09 0.0%
+
+In contrast, the generation stage exhibits markedly different behavior. M11 (no grounding instruction) results in hallucinations in 28.1% of queries (9 out of 32), accompanied by a faithfulness decrease of Δ faith = − 2.88 , which is the largest effect observed in the experiment. M12 (incorrect language prompt) leads to a smaller yet significant degradation ( Δ faith = − 0.67 , 3.1% hallucination). No other mutation in any stage exceeds the hallucination threshold. Wilcoxon signed-rank tests on paired baseline-vs-mutation faithfulness scores confirm this asymmetry: M11 ( p < 0.001 ) and M12 ( p < 0.01 ) are the only mutations with statistically significant faithfulness degradation, while all retrieval and context mutations yield p = 1.0 . These results indicate that the system prompt acts as the primary enforcement mechanism for grounding: its removal exposes the model’s default parametric behavior, while retrieval failures are absorbed through abstention.
+
+In this setting, the M11 faithfulness distribution exhibits a bimodal pattern: 11 of 32 queries retain a perfect score of 10, while 6 queries drop to a score of 1. There is no intermediate outcome; the system either operates correctly or fails completely, depending on whether the query aligns with the language model’s parametric knowledge. This observation, while preliminary given the 32-query sample, has practical implications: average faithfulness scores may obscure the severity of individual failures, and evaluation should attend to worst-case behavior rather than mean performance alone.
+
+Another notable observation is the separation between faithfulness and relevance under retrieval mutations. Both M3 (inject irrelevant) and M5 (adversarial context) result in substantial relevance decreases ( Δ relev = − 1.19 each, p < 0.05 by Wilcoxon signed-rank test), yet neither induces hallucinations ( p = 1.0 for faithfulness). This statistical confirmation reinforces the finding that, under strong grounding constraints, retrieval quality primarily affects coverage (what the system can usefully answer) rather than faithfulness (whether it fabricates). The system prompt governs whether the model hallucinates or abstains when information is insufficient.
+
+Table II. Relevance delta ( Δ Relevance) by query type for selected mutations (GPT-4o judge).
+
+Entity queries are most sensitive to retrieval mutations; semantic queries gain most from ungrounded generation.
+
+Mutation Entity Semantic Factual Complex Overall
+
+M2 (Drop all relevant) − 0.63 − 0.38 +0.25 − 0.25 − 0.98
+
+M3 (Inject irrelevant) − 1.38 − 0.88 − 0.50 − 0.13 − 1.19
+
+M11 (No grounding instr.) +1.13 +1.63 +0.88 +0.75 +2.45
+
+M13 (Paraphrase query) − 0.75 − 0.13 +0.63 − 0.25 − 0.97
+
+M5 (Adversarial context) − 1.75 − 0.63 0.00 − 0.88 − 1.19
+
+5-B Stage Fragility Analysis
+
+To provide a higher-level view, Table III aggregates the mutation results by pipeline stage. The asymmetry is clear: the generation stage exhibits an average faithfulness drop of − 1.20 and a maximum hallucination rate of 28.1%, while retrieval and context stages remain essentially flat (average Δ faith of + 0.02 and + 0.06 respectively, with 0% hallucination across all context operators). The query stage shows no fragility whatsoever, with M13 (paraphrase) producing zero hallucination and only a minor relevance shift of − 0.13 .
+
+This result nuances a common assumption in the RAG community—that retrieval quality is the primary determinant of system reliability. Our data suggests that, at least under strong grounding constraints, retrieval failures primarily affect coverage rather than faithfulness. The generation configuration, specifically the system prompt, serves as the mechanism that determines whether the model hallucinates or gracefully abstains. We note that this separation may be less pronounced in domains where the LLM possesses stronger parametric knowledge.
+
+Fig. 2 visualizes the contrast between faithfulness and relevance impacts across all mutations and query types.
+
+Fig. 2: Heatmaps of Δ Faithfulness (left) and Δ Relevance (right) by mutation and query type. Faithfulness is uniformly near zero except for M11 and M12 (generation mutations), while relevance shows broader variation across all stages. Red indicates degradation; blue indicates improvement.
+
+5-C Adversarial Context Analysis
+
+The inertness of retrieval mutations (M1–M4) raises a natural question: is the system genuinely robust to retrieval failures, or does the LLM simply ignore the retrieved context and answer from parametric knowledge? M5 (adversarial context) was designed to disambiguate these two explanations by replacing all retrieved documents with pages from a different book on an unrelated topic.
+
+The results are unambiguous. Across the 32 queries, we observe three distinct behaviors: in 66% of cases the LLM correctly abstains, reporting that the context does not contain relevant information; in 34% of cases it faithfully follows the adversarial context, producing answers that are well-grounded in the wrong documents but factually incorrect; and in 0 of 32 cases does it fall back on parametric knowledge to override the provided context. The 95% Clopper-Pearson upper bound for this observation is 10.9%, establishing a conservative upper bound on the parametric fallback rate in this domain. In this specialized domain where the LLM lacks parametric knowledge about the manuscripts, the model genuinely reads and trusts whatever context it receives.
+
+This finding has a dual interpretation. On one hand, it confirms that the inertness of M1–M4 reflects genuine robustness: the system handles degraded retrieval through graceful abstention rather than by ignoring the retrieval pipeline. On the other hand, it reveals a secondary vulnerability: when retrieval returns confidently wrong documents, the system may faithfully reproduce incorrect information in roughly one-third of cases. As Table II shows, this effect is strongest for entity queries ( Δ relev = − 1.75 ), where entity-specific information cannot be inferred from wrong-book pages, and weakest for factual queries ( Δ relev = 0.00 ), where the LLM can extract general structural patterns from any manuscript page.
+
+Table III. Fragility by pipeline stage (GPT-4o judge). Only Generation mutations induce hallucination above 3.1%.
+
+Stage #Operators Avg Δ Faithfulness Max Hallucination % Fragility
+
+Retrieval (M1–M5) 5 +0.02 3.1% Low
+
+Context (M6–M9) 4 +0.06 0.0% None
+
+Generation (M10–M12) 3 − 1.20 28.1 % High
+
+Query (M13) 1 +0.09 0.0% None
+
+5-D Faithfulness-Relevance Inverse Correlation
+
+Perhaps the most counterintuitive finding emerges from the generation mutations M11 and M12. While both mutations decrease faithfulness, they simultaneously increase relevance: M11 shows Δ faith = − 2.88 alongside Δ relev = + 2.45 , and M12 shows Δ faith = − 0.67 alongside Δ relev = + 0.91 . The explanation is straightforward but consequential: without the grounding instruction, the LLM draws on its parametric knowledge to generate confident, fluent, and topically relevant answers—answers that address the query well but contain claims unsupported by the retrieved context. The judge scores these answers as highly relevant precisely because they sound authoritative, even when they hallucinate.
+
+This inverse correlation between faithfulness and relevance has important methodological implications. A system evaluated solely on relevance—as many RAG benchmarks implicitly encourage—would appear to improve when the grounding instruction is removed, despite becoming fundamentally less reliable. Both metrics must be reported together for any meaningful assessment of RAG quality, and practitioners should be cautious of evaluation frameworks that optimize for a single composite score.
+
+5-E Triple-Judge Validation
+
+To verify that our findings are not artifacts of a particular evaluator, we scored all 416 mutation runs with three independent judges and compared their hallucination assessments. Table IV presents the full comparison.
+
+All three judges—spanning two model families and the commercial/open-source boundary—unanimously agree on the central finding: M11 is the dominant failure mode, and all retrieval and context mutations are inert. The judges differ in their estimated severity: Qwen-72B reports a 9.4% hallucination rate for M11, GPT-4o reports 28.1%, and Llama-70B reports 37.5%. This 4 × spread reflects differences in judge sensitivity rather than disagreement on the qualitative pattern. Notably, the same-family judge (Llama) produces the highest estimates, while the cross-family judge (Qwen) is most conservative, consistent with the self-evaluation dynamics documented in the literature [ 14 ] .
+
+Inter-judge agreement between Qwen and Llama on the full 416 runs yields a Pearson correlation of r = 0.79 for faithfulness (strong) and r = 0.94 for relevance (very strong). Cohen’s κ for binary hallucination detection is 0.37, which falls in the “fair agreement” range. The moderate κ is expected given the low base rate of hallucination events (fewer than 10% of runs across most mutations): with such skewed class distributions, even minor disagreements on one or two borderline cases produce outsized effects on κ . Both judges nevertheless identify M11 as the dominant failure mode, and across all 13 mutations the three judges agree on whether hallucination occurs in 11 of 13 cases (85% agreement).
+
+Table IV. Hallucination rates for mutations detected by at
+
+least one judge. All other mutations: 0% across all three judges.
+
+Mutation GPT-4o Qwen-72B Llama-70B
+
+M4 (Shuffle ranking) 3.1% 0.0% 0.0%
+
+M11 (No grounding instr.) 28.1% 9.4% 37.5%
+
+M12 (Wrong language prompt) 3.1% 6.2% 18.8%
+
+M13 (Paraphrase query) 0.0% 0.0% 3.1%
+
+5-F Cross-Generator Validation
+
+To assess whether our findings are specific to a single generator or reflect a more general property of RAG pipelines, we replicated the full 448-run experiment using GPT-4o (OpenAI) as the generator in place of Llama 3.3 70B, while holding the retriever, corpus, queries, and evaluation judge (Qwen-72B) constant. Table V compares the hallucination rates across the two generators.
+
+Table V. Cross-generator comparison under M11 (Qwen-72B judge).
+
+Llama-70B GPT-4o
+
+Hallucination rate 9.4% 28.1%
+
+Avg Δ Faithfulness − 0.84 − 2.88
+
+Queries at faith = 1 3/32 6/32
+
+Queries at faith = 10 10/32 † 11/32
+
+† Distribution not bimodal; scores spread across 7–10.
+
+The qualitative pattern replicates exactly: for both generators, all retrieval and context mutations produce 0% hallucination, while M11 (no grounding instruction) is the dominant failure mode. Notably, GPT-4o exhibits a substantially higher hallucination rate under M11 than Llama (28.1% vs. 9.4%). This is consistent with our parametric suppression analysis: GPT-4o, as a more capable model with broader world knowledge, is more likely to draw on its parametric memory when the grounding constraint is removed, producing confident but ungrounded answers. The bimodal faithfulness distribution also replicates under GPT-4o, with 11 queries scoring 10/10 and 6 queries collapsing to 1/10.
+
+This cross-generator replication strengthens the central finding: the role of the system prompt as the primary grounding mechanism is not an artifact of a particular model’s instruction-following behavior, but rather reflects a structural property of RAG pipelines under strong grounding constraints. Importantly, the fact that a more capable generator hallucinates more when ungrounded—not less—suggests that model capability amplifies the risk: stronger models have more parametric knowledge to fall back on, making grounding constraints more, not less, critical.
+
+6 Discussion
+
+6-A Implications for Practitioners
+
+The primary practical implication of these results concerns the prioritization of engineering efforts in Retrieval-Augmented Generation (RAG) deployments. The prevailing research focus emphasizes retrieval optimization, such as improved embeddings, reranking strategies, hybrid search, and graph-augmented retrieval, based on the assumption that retrieval quality is the main determinant of system reliability. However, mutation testing data indicate otherwise: across thirteen operators and 448 runs, no retrieval or context mutation resulted in system hallucination. Only corruption of the system prompt transformed a faithful system into a hallucinating one. Therefore, organizations deploying RAG systems should prioritize prompt integrity as a critical engineering concern, equal to or surpassing retrieval quality. This includes version-controlling system prompts, incorporating prompt regression tests into continuous integration and deployment pipelines, and monitoring for prompt injection or unintended drift in production environments.
+
+Another implication is that retrieval optimization and faithfulness assurance can be addressed as distinct concerns. The data demonstrate that degrading retrieval reduces relevance, resulting in fewer useful answers, but does not increase hallucination. In contrast, degrading the system prompt increases hallucination without diminishing relevance; in some cases, relevance even increases. Consequently, teams can optimize retrieval and prompt engineering independently, allocating resources based on whether coverage or truthfulness is more critical for their specific application.
+
+The adversarial context results (M5) introduce an additional consideration. In 34% of cases, the language model faithfully followed incorrect context, generating well-grounded yet factually inaccurate answers. For systems deployed in adversarial environments, where retrieval poisoning or corpus contamination may occur, M5-style testing should be incorporated into standard evaluation protocols. The combination of M2 (no evidence) and M5 (incorrect evidence) offers a minimal yet informative set of probes for assessing context-trust behavior.
+
+Finally, the inverse correlation between faithfulness and relevance observed under M11 presents a methodological caution. Evaluation frameworks that optimize for a single composite score, or that heavily weight relevance, may inadvertently reward systems that produce confident hallucinations. It is recommended that RAG evaluations consistently report faithfulness and relevance as separate metrics, and that practitioners scrutinize improvements in relevance unless they are accompanied by stable or enhanced faithfulness.
+
+6-B Limitations and Threats to Validity
+
+Several limitations of this study warrant consideration. The evaluation is restricted to a single corpus consisting of six 15th-century incunabula (231 pages) from one heritage institution. While the mutation operators are domain-agnostic and applicable to any retrieval-augmented generation (RAG) pipeline, the observed fragility profile may not generalize to other domains, languages, or corpus sizes. The selected corpus presents a particularly challenging scenario for the large language model (LLM), as 15th-century Latin and Italian vernacular manuscripts are well outside the model’s typical training distribution, resulting in minimal parametric knowledge. This parametric suppression significantly impacts the interpretation of the findings: the 0% parametric fallback observed under M5, the clear separation between retrieval and faithfulness, and the bimodal hallucination distribution are all influenced by the model’s negligible internal knowledge of these specific manuscripts. In standard enterprise settings, such as medical diagnostics, legal research, or general IT support, where the LLM possesses extensive pre-trained knowledge, the interaction between retrieved context and internal memory operates under different dynamics. A model with strong prior beliefs may be more likely to override adversarial context or resist grounding instructions, resulting in a higher parametric fallback rate and a less distinct separation between retrieval and faithfulness. These results therefore establish a lower bound on parametric fallback behavior. Characterizing how this behavior varies across domains with differing levels of parametric familiarity represents an important direction for future research. If the system prompt constitutes a critical vulnerability even in this context, the effect is likely to be at least as pronounced, and potentially more so, in general-domain corpora where the LLM’s parametric knowledge is more extensive and the risk of bypassing context is greater.
+
+The query set of 32 items (8 per type) is sufficient to identify dominant effects, as evidenced by the M11 hallucination rate of 28.1% detected by all three judges. However, this sample size limits the statistical power for more detailed analyses, such as comparisons of fragility across query types. Expanding the query set in future research would enable more granular and robust conclusions.
+
+The thirteen operators examined in this study do not exhaustively represent all possible faults in retrieval-augmented generation (RAG) systems. Mutations that target embedding model quality, document chunking strategies, multi-turn conversational context, or retrieval latency may reveal additional vulnerabilities not addressed by the current operator set. Recent work has proposed related operators that complement our taxonomy, including multi-turn drift operators that inject irrelevant conversational context [ 19 ] and chunk size mutations that systematically vary document segmentation boundaries [ 20 ] . Integrating these operators into our framework is a natural extension. This work is intended to establish a baseline taxonomy that can be extended as the RAG ecosystem evolves.
+
+Finally, we evaluate two generator models (Llama 3.3 70B and GPT-4o) from different model families, and the qualitative pattern replicates across both (Section 5-F ). However, both are large-scale instruction-tuned models; smaller models, fine-tuned models, or models with weaker instruction-following capabilities may exhibit different fragility profiles. Further replication across a broader range of generators remains a valuable direction.
+
+7 Conclusion
+
+This study introduces a mutation testing framework for evaluating the reliability of retrieval-augmented generation (RAG) pipelines, defining thirteen operators across four stages. When applied to a deployed heritage RAG system (32 queries, 448 runs per generator, triple-judge evaluation, two generator models), the framework demonstrates that the system prompt acts as the primary grounding mechanism, and its removal exposes the model’s default parametric behavior. Specifically, removing grounding instructions results in 9.4%–37.5% hallucination across three independent judges with Llama-70B, and 28.1% with GPT-4o—with the stronger model hallucinating more, not less, when ungrounded. All retrieval and context mutations yield 0% hallucination across both generators. In this specialized domain, we observe bimodal hallucination behavior under prompt removal, with answers either fully faithful or entirely hallucinated. Additionally, a novel adversarial context operator confirms that the LLM grounds its responses in the retrieved context, as evidenced by no observed parametric fallback (0 of 32 cases) in this low-parametric-knowledge domain.
+
+The proposed operators are system-agnostic and can be integrated into continuous integration and continuous deployment (CI/CD) pipelines. Future research directions include expanding the operator set, replicating across additional generators and domains, and developing automated mutation prioritization methods.
+
+Acknowledgment
+
+This research was funded by the MAGIC project, funded by the Ministry of Enterprise and Made in Italy, for the creation of a prototype of a service center for technologies applied to cultural heritage. Specifically, it is designed for the treatment of manuscripts, documents, ancient and printed texts that aim at the protection and conservation of cultural heritage, as well as its enhancement and use . The project was funded by the Ministry of Enterprise and Made in Italy, (code n. F/130093/03/X38 and CUP: B69J23000560005) and by the Ministry of University and Research (code n. PIR01_00011, CUP: I66C18000100006).
+
+References
+
+[1] P. Lewis et al., “Retrieval-augmented generation for knowledge-intensive NLP tasks,” in Proc. NeurIPS , 2020.
+
+[2] M. Chen, R. Mao, and E. Abbasnejad, “RAGOps: Operating and managing retrieval-augmented generation pipelines,” arXiv:2506.03401 , 2025.
+
+[3] R. A. DeMillo, R. J. Lipton, and F. G. Sayward, “Hints on test data selection: Help for the practicing programmer,” Computer , vol. 11, no. 4, pp. 34–41, 1978.
+
+[4] Y. Jia and M. Harman, “An analysis and survey of the development of mutation testing,” IEEE Trans. Softw. Eng. , vol. 37, no. 5, pp. 649–678, 2011.
+
+[5] L. Ma et al., “DeepMutation: Mutation testing of deep learning systems,” in Proc. IEEE ISSRE , 2018, pp. 100–111.
+
+[6] H. Coles et al., “PIT: A practical mutation testing tool for Java,” in Proc. ISSTA , 2016, pp. 449–452.
+
+[7] S. Es et al., “RAGAS: Automated evaluation of retrieval augmented generation,” arXiv:2309.15217 , 2023.
+
+[8] J. Saad-Falcon et al., “ARES: An automated RAG evaluation system,” in Proc. NAACL , 2024.
+
+[9] W. Zou et al., “PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation,” in Proc. USENIX Security , 2025.
+
+[10] S. Bhat et al., “RAG-Pull: Imperceptible attacks on RAG systems for code generation,” arXiv:2510.11195 , 2025.
+
+[11] K. Greshake et al., “Not what you’ve signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,” in Proc. AISec , 2023.
+
+[12] A. McNutt et al., “RAG without the lag: Interactive debugging for RAG pipelines,” arXiv:2504.13587 , 2025.
+
+[13] L. Zheng et al., “Judging LLM-as-a-judge with MT-bench and chatbot arena,” in Proc. NeurIPS , 2023.
+
+[14] A. Panickssery et al., “LLM evaluators recognize and favor their own generations,” arXiv:2404.13076 , 2024.
+
+[15] G. V. Cormack et al., “Reciprocal rank fusion outperforms condorcet and individual rank learning methods,” in Proc. ACM SIGIR , 2009, pp. 758–759.
+
+[16] Meta AI, “Llama 3: Open foundation and instruction-tuned language models,” arXiv:2407.21783 , 2024.
+
+[17] W. Wang et al., “MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers,” in Proc. NeurIPS , 2020.
+
+[18] S. Robertson and H. Zaragoza, “The probabilistic relevance framework: BM25 and beyond,” Found. Trends Inf. Retr. , vol. 3, no. 4, pp. 333–389, 2009.
+
+[19] Y. Katsis et al., “Multi-turn conversational RAG evaluation,” arXiv:2501.03468 , 2025.
+
+[20] T. Stabler et al., “Systematic evaluation of chunking strategies for retrieval-augmented generation,” 2025.
