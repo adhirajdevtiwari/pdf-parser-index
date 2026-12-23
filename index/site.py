@@ -195,7 +195,7 @@ def build(results_path, site_dir, manifest, root=None):
   {failed_html}
 
   <h2>History</h2>
-  <img class="chart" src="chart.png" alt="Text accuracy, reading order and pages per second for each parser over time">
+  <img class="chart" src="chart.png?v={html.escape(latest_run.replace(':', ''))}" alt="Text accuracy, reading order and pages per second for each parser over time">
   <p class="small">The chart is regenerated from <code>results/results.csv</code> on every run. Rows are appended, never
   rewritten, so the history is the raw record.</p>
 
