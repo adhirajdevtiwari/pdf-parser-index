@@ -172,7 +172,7 @@ def build(results_path, site_dir, manifest, root=None):
   <h1>PDF Parser Index</h1>
   <p class="lede">How well five free, CPU-only PDF parsers read the same {pages} pages,
   measured the same way every 15 days. Same documents, same ground truth, latest versions each time.</p>
-  <p class="meta">Last run {html.escape(latest_run)} UTC &nbsp;·&nbsp; run {runs} recorded &nbsp;·&nbsp;
+  <p class="meta">Last run {html.escape(latest_run.replace('Z', ''))} UTC &nbsp;·&nbsp; run {runs} recorded &nbsp;·&nbsp;
   corpus {html.escape(manifest.get('corpus_version', 1) and str(manifest.get('corpus_version', 1)))} ({html.escape(cur[parsers[0]]['corpus_sha'])}) &nbsp;·&nbsp;
   {len(docs)} documents, {pages} pages</p>
 
