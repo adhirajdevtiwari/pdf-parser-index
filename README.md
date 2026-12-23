@@ -6,9 +6,9 @@ which of the free parsers actually reads a PDF well, and which release quietly m
 
 - **Live page:** https://adhirajdevtiwari.github.io/pdf-parser-index/
 - **Raw results:** [results/results.csv](results/results.csv) — one row per parser per run, appended, never rewritten
-- **Chart:** [site/chart.png](site/chart.png)
+- **Chart:** [docs/chart.png](docs/chart.png)
 
-![Text accuracy, reading order and speed over time](site/chart.png)
+![Text accuracy, reading order and speed over time](docs/chart.png)
 
 <!-- numbers:start -->
 Last run **2026-12-23T18:19:13 UTC**, 1 run(s) recorded, 5 rows in `results/results.csv`.

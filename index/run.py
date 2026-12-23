@@ -62,7 +62,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--parsers", default=",".join(ALL_PARSERS))
     ap.add_argument("--results", default=os.path.join(ROOT, "results", "results.csv"))
-    ap.add_argument("--site", default=os.path.join(ROOT, "site"))
+    ap.add_argument("--site", default=os.path.join(ROOT, "docs"))
     ap.add_argument("--runner", default="local", help="where this run happened, e.g. github-actions")
     ap.add_argument("--skip-docling", action="store_true")
     ap.add_argument("--skip-site", action="store_true")
