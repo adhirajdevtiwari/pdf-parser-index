@@ -47,6 +47,16 @@ jobs:
           HF_HOME: /home/runner/.cache/huggingface
         run: python index/run.py --runner github-actions
 
+      - name: Keep the results even if the commit fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: |
+            results/results.csv
+            site/
+          retention-days: 30
+
       - name: Commit results and rebuilt site
         run: |
           git config user.name "pdf-parser-index"
