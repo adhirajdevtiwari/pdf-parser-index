@@ -1,0 +1,6 @@
+run_at,run_id,runner,parser,parser_version,docs_ok,docs_total,pages,text_accuracy,word_recall,reading_order,reading_order_coverage,pages_per_second,peak_rss_mb,status,note,corpus_sha
+2026-12-23T18:19:13Z,2026-12-23T18:19:13Z,github-actions,pdftotext,26.01.0,6,6,47,0.9004,0.9261,0.9195,0.9515,131.2623,33.9000,ok,,82e671f39322
+2026-12-23T18:19:13Z,2026-12-23T18:19:13Z,github-actions,pymupdf,2.3,6,6,47,0.9177,0.9243,0.9511,0.9492,240.8882,72.6000,ok,,82e671f39322
+2026-12-23T18:19:13Z,2026-12-23T18:19:13Z,github-actions,pypdf,7.4.2,6,6,47,0.9192,0.9228,0.9511,0.9492,24.3053,56.3000,ok,,82e671f39322
+2026-12-23T18:19:13Z,2026-12-23T18:19:13Z,github-actions,pdfplumber,0.11.11,6,6,47,0.6756,0.7088,0.8737,0.9400,6.5007,148.0000,ok,,82e671f39322
+2026-12-23T18:19:13Z,2026-12-23T18:19:13Z,github-actions,docling,2.159.2,6,6,47,0.9054,0.9016,0.9180,0.9226,0.2529,4360.2000,ok,,82e671f39322

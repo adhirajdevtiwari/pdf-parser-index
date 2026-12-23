@@ -11,7 +11,17 @@ which of the free parsers actually reads a PDF well, and which release quietly m
 ![Text accuracy, reading order and speed over time](site/chart.png)
 
 <!-- numbers:start -->
-No run recorded yet.
+Last run **2026-12-23T18:19:13 UTC**, 1 run(s) recorded, 5 rows in `results/results.csv`.
+
+| Parser | Version | Text accuracy | Word recall | Reading order | Pages/s | Peak RSS | Status |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| pymupdf | 2.3 | 0.918 | 0.924 | 0.951 | 240.89 | 73 MB | ok |
+| pdftotext | 26.01.0 | 0.900 | 0.926 | 0.919 | 131.26 | 34 MB | ok |
+| pdfplumber | 0.11.11 | 0.676 | 0.709 | 0.874 | 6.50 | 148 MB | ok |
+| pypdf | 7.4.2 | 0.919 | 0.923 | 0.951 | 24.31 | 56 MB | ok |
+| docling | 2.159.2 | 0.905 | 0.902 | 0.918 | 0.25 | 4360 MB | ok |
+
+Next scheduled run: **2027-01-01 06:00 UTC**.
 <!-- numbers:end -->
 
 ## The question

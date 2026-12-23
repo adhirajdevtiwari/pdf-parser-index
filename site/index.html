@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Parser Index</title>
+<meta name="description" content="How well free, CPU-only PDF parsers read the same pinned corpus, measured every 15 days.">
+<style>
+  :root { --ink:#16181d; --muted:#5c6270; --line:#e3e5ea; --bg:#ffffff; --warn:#a3231c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 56px 24px 80px; }
+  h1 { font-size: 34px; line-height:1.15; margin:0 0 10px; letter-spacing:-0.02em; }
+  h2 { font-size: 19px; margin: 44px 0 12px; letter-spacing:-0.01em; }
+  p.lede { font-size: 18px; color:var(--muted); margin: 0 0 18px; max-width: 46em; }
+  .meta { font-size: 13px; color:var(--muted); font-family: ui-monospace,SFMono-Regular,Menlo,monospace; }
+  table { width:100%; border-collapse: collapse; margin: 14px 0 6px; font-size: 14px; }
+  th, td { text-align:left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight:600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.name { font-weight: 600; }
+  td.small, .small { font-size: 12px; color: var(--muted); }
+  td.warn { color: var(--warn); font-weight:600; }
+  img.chart { width:100%; height:auto; margin: 8px 0 4px; border:1px solid var(--line); border-radius: 6px; }
+  ul.changes { margin: 6px 0 0; padding-left: 20px; }
+  ul.changes li { margin: 4px 0; }
+  code { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size: 13px;
+          background:#f5f6f8; padding: 1px 5px; border-radius: 4px; }
+  a { color: #0b57a4; }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
+            font-size: 13px; color: var(--muted); }
+  .note { background:#f7f8fa; border-left: 3px solid #c9ccd4; padding: 12px 16px; margin: 16px 0;
+           font-size: 14px; color:#33363d; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PDF Parser Index</h1>
+  <p class="lede">How well five free, CPU-only PDF parsers read the same 47 pages,
+  measured the same way every 15 days. Same documents, same ground truth, latest versions each time.</p>
+  <p class="meta">Last run 2026-12-23T18:19:13Z UTC &nbsp;·&nbsp; run 1 recorded &nbsp;·&nbsp;
+  corpus 1 (82e671f39322) &nbsp;·&nbsp;
+  6 documents, 47 pages</p>
+
+  <h2>Latest run</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Parser</th><th class="num">Version</th><th class="num">Text accuracy</th><th class="num">Δ</th>
+        <th class="num">Word recall</th><th class="num">Reading order</th>
+        <th class="num">Pages/s</th><th class="num">Δ speed</th><th class="num">Peak RSS</th><th class="num">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="name">pymupdf</td>
+        <td class="num">2.3</td>
+        <td class="num">0.918</td>
+        <td class="num small">–</td>
+        <td class="num">0.924</td>
+        <td class="num">0.951</td>
+        <td class="num">240.89</td>
+        <td class="num small">–</td>
+        <td class="num">73 MB</td>
+        <td class="num ">ok</td>
+      </tr>
+      <tr>
+        <td class="name">pdftotext</td>
+        <td class="num">26.01.0</td>
+        <td class="num">0.900</td>
+        <td class="num small">–</td>
+        <td class="num">0.926</td>
+        <td class="num">0.919</td>
+        <td class="num">131.26</td>
+        <td class="num small">–</td>
+        <td class="num">34 MB</td>
+        <td class="num ">ok</td>
+      </tr>
+      <tr>
+        <td class="name">pdfplumber</td>
+        <td class="num">0.11.11</td>
+        <td class="num">0.676</td>
+        <td class="num small">–</td>
+        <td class="num">0.709</td>
+        <td class="num">0.874</td>
+        <td class="num">6.50</td>
+        <td class="num small">–</td>
+        <td class="num">148 MB</td>
+        <td class="num ">ok</td>
+      </tr>
+      <tr>
+        <td class="name">pypdf</td>
+        <td class="num">7.4.2</td>
+        <td class="num">0.919</td>
+        <td class="num small">–</td>
+        <td class="num">0.923</td>
+        <td class="num">0.951</td>
+        <td class="num">24.31</td>
+        <td class="num small">–</td>
+        <td class="num">56 MB</td>
+        <td class="num ">ok</td>
+      </tr>
+      <tr>
+        <td class="name">docling</td>
+        <td class="num">2.159.2</td>
+        <td class="num">0.905</td>
+        <td class="num small">–</td>
+        <td class="num">0.902</td>
+        <td class="num">0.918</td>
+        <td class="num">0.25</td>
+        <td class="num small">–</td>
+        <td class="num">4360 MB</td>
+        <td class="num ">ok</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small">Δ columns compare with the previous recorded run. Text accuracy and reading order deltas are
+  percentage points of the metric itself.</p>
+
+  
+
+  <h2>History</h2>
+  <img class="chart" src="chart.png" alt="Text accuracy, reading order and pages per second for each parser over time">
+  <p class="small">The chart is regenerated from <code>results/results.csv</code> on every run. Rows are appended, never
+  rewritten, so the history is the raw record.</p>
+
+  <h2>What changed since the last run</h2>
+  <ul class="changes">
+    <li>This is the first recorded run, so there is nothing to compare against yet.</li>
+  </ul>
+
+  <h2>How it is measured</h2>
+  <p>Each parser reads every document in full and its plain text is compared with a ground truth built from the
+  same document's HTML rendering, which comes from the same LaTeX source as the PDF but never passes through a PDF
+  parser. Every run uses the same pinned corpus (PDFs verified by SHA-256) and the same ground truth.</p>
+  <ul class="changes">
+    <li><b>Text accuracy</b>: for each ground-truth block (paragraph, heading, caption, table row), find it in the
+    parser's output and score how much of it survived, words only. Blocks that cannot be found score zero. Weighted
+    by block length, then by document length. Ignores block order, so it measures "did the text come out".</li>
+    <li><b>Word recall</b>: share of the ground truth's words that appear anywhere in the output.</li>
+    <li><b>Reading order</b>: Kendall tau between the ground truth's block order and the position each block
+    actually landed at. 1 is perfect, 0 is no relationship, negative is scrambled. Coverage is reported in the CSV.</li>
+    <li><b>Pages per second</b>: wall time of the parse loop, model loading included, over pages parsed.</li>
+    <li><b>Peak RSS</b>: the parser process's own peak resident memory.</li>
+  </ul>
+  <p class="small">Parser settings are the library defaults: <code>pdftotext file out.txt</code> (poppler),
+  PyMuPDF <code>page.get_text()</code>, pypdf <code>page.extract_text()</code>, pdfplumber
+  <code>page.extract_text()</code>, Docling <code>DocumentConverter().convert()</code> then
+  <code>export_to_text()</code>.</p>
+
+  <h2>Corpus</h2>
+  <table>
+    <thead><tr><th>Document</th><th>Type</th><th class="num">Pages</th><th class="num">Category</th></tr></thead>
+    <tbody>
+      <tr><td>2612.37322</td><td>prose-heavy NLP paper</td>
+        <td class="num">7</td><td class="num small">cs.CL</td></tr>
+      <tr><td>2612.37628</td><td>vision paper, figures and dense tables</td>
+        <td class="num">9</td><td class="num small">cs.CV</td></tr>
+      <tr><td>2612.37218</td><td>software engineering paper, code and listings</td>
+        <td class="num">8</td><td class="num small">cs.SE</td></tr>
+      <tr><td>2612.35025</td><td>mathematics paper, dense math</td>
+        <td class="num">5</td><td class="num small">math.ST</td></tr>
+      <tr><td>2612.36952</td><td>physics paper, single-column layout</td>
+        <td class="num">9</td><td class="num small">physics.soc-ph</td></tr>
+      <tr><td>2612.37282</td><td>statistics paper, formulas and numbered equations</td>
+        <td class="num">9</td><td class="num small">stat.ME</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What this does not tell you</h2>
+  <div class="note">
+  <p>The corpus is arXiv preprints: born-digital, LaTeX-set, mostly two-column academic papers. Scans, invoices,
+  forms, newspapers and handwritten pages are not represented, and parsers that cannot OCR are not penalised for it
+  here.</p>
+  <p>The ground truth is weaker than human annotation. Math, tables and float placement are rendered differently in
+  HTML and PDF, so a couple of points of error are structural and constant across parsers. Read the numbers as a
+  comparison between parsers and between runs, not as an absolute quality score.</p>
+  </div>
+
+  <footer>
+    Code, corpus manifest and raw results:
+    <a href="https://github.com/adhirajdevtiwari/pdf-parser-index">github.com/adhirajdevtiwari/pdf-parser-index</a> ·
+    <a href="https://github.com/adhirajdevtiwari/pdf-parser-index/blob/main/results/results.csv">results.csv</a><br>
+    Generated 2026-12-23 18:22 UTC by <code>index/site.py</code>.
+  </footer>
+</main>
+</body>
+</html>
